@@ -1,0 +1,69 @@
+﻿ delivery_status | lines | qty_ordered | qty_delivered | fill_rate_pct | lines_with_delivered_qty | lines_with_actual_date | on_time_derived | on_time_stored 
+-----------------+-------+-------------+---------------+---------------+--------------------------+------------------------+-----------------+----------------
+ Cancelled       |  1740 |      457467 |        388259 |         84.87 |                     1740 |                   1740 |             726 |            717
+ Delivered       | 29585 |     7752647 |       6576345 |         84.83 |                    29585 |                  29585 |           12035 |          11890
+ Partial         |  4620 |     1209466 |       1025766 |         84.81 |                     4620 |                   4620 |            1867 |           1844
+                 | 35945 |     9419580 |       7990370 |         84.83 |                    35945 |                  35945 |           14628 |          14451
+(4 rows)
+
+        scope        | fill_rate_pct | on_time_pct 
+---------------------+---------------+-------------
+ all lines           |         84.83 |       40.70
+ excluding Cancelled |         84.82 |       40.64
+(2 rows)
+
+   month    | target_new_customers_latest | new_by_first_order | new_by_join_date 
+------------+-----------------------------+--------------------+------------------
+ 2024-01-01 |                         791 |               1187 |               29
+ 2024-02-01 |                         810 |                168 |               25
+ 2024-03-01 |                         846 |                153 |               28
+ 2024-04-01 |                         924 |                 76 |                 
+ 2024-05-01 |                         870 |                 56 |                 
+ 2024-06-01 |                         794 |                 45 |                 
+ 2024-07-01 |                         954 |                 26 |                 
+ 2024-08-01 |                         923 |                 31 |                 
+ 2024-09-01 |                         911 |                 24 |                 
+ 2024-10-01 |                         969 |                 12 |                 
+ 2024-11-01 |                         979 |                 13 |                 
+ 2024-12-01 |                         973 |                 11 |                 
+(12 rows)
+
+ customers | joined_before_2024 | joined_in_2024_or_later | min_join_date | max_join_date 
+-----------+--------------------+-------------------------+---------------+---------------
+      2000 |               1918 |                      82 | 2018-01-01    | 2024-03-29
+(1 row)
+
+   month    | post_resign_lines | post_resign_net_vnd | employees | lines_with_latest_target 
+------------+-------------------+---------------------+-----------+--------------------------
+ 2024-05-01 |                 3 |          2533000.00 |         1 |                        3
+ 2024-06-01 |               544 |        733903300.00 |         8 |                      544
+            |               547 |        736436300.00 |         8 |                      547
+(3 rows)
+
+ employee_id |   position   | sales_lines | net_vnd 
+-------------+--------------+-------------+---------
+ EMP1112     | Area Manager |           0 |       0
+ EMP1113     | Area Manager |           0 |       0
+ EMP1114     | Area Manager |           0 |       0
+(3 rows)
+
+ employee_id | old_region | new_region | change_log_date | src07_v2_effective_date | src07_v1_region | src07_v2_region |           transfer_note            | first_sale_from_change_date | last_sale_before_change_date 
+-------------+------------+------------+-----------------+-------------------------+-----------------+-----------------+------------------------------------+-----------------------------+------------------------------
+ EMP1004     | Miß╗ün Bß║»c   | Miß╗ün Trung | 2024-07-01      | 2024-07-01              | Miß╗ün Bß║»c        | Miß╗ün Trung      | Chuyß╗ân tß╗½ Miß╗ün Bß║»c sang Miß╗ün Trung | 2024-07-01                  | 2024-06-30
+ EMP1018     | Miß╗ün Bß║»c   | Miß╗ün Nam   | 2024-07-01      | 2024-07-01              | Miß╗ün Bß║»c        | Miß╗ün Nam        | Chuyß╗ân tß╗½ Miß╗ün Bß║»c sang Miß╗ün Nam   | 2024-07-03                  | 2024-06-30
+ EMP1026     | Miß╗ün Bß║»c   | Miß╗ün Nam   | 2024-07-01      | 2024-07-01              | Miß╗ün Bß║»c        | Miß╗ün Nam        | Chuyß╗ân tß╗½ Miß╗ün Bß║»c sang Miß╗ün Nam   | 2024-07-01                  | 2024-06-30
+ EMP1078     | Miß╗ün Nam   | Miß╗ün Bß║»c   | 2024-07-01      | 2024-07-01              | Miß╗ün Nam        | Miß╗ün Bß║»c        | Chuyß╗ân tß╗½ Miß╗ün Nam sang Miß╗ün Bß║»c   | 2024-07-05                  | 2024-06-30
+ EMP1092     | Miß╗ün Nam   | Miß╗ün Bß║»c   | 2024-07-01      | 2024-07-01              | Miß╗ün Nam        | Miß╗ün Bß║»c        | Chuyß╗ân tß╗½ Miß╗ün Nam sang Miß╗ün Bß║»c   | 2024-07-01                  | 2024-06-27
+(5 rows)
+
+ employees | transfers | resigned | expected_scd2_rows 
+-----------+-----------+----------+--------------------
+       114 |         5 |        8 |                127
+(1 row)
+
+  status  | distributors | never_ordered | no_order_last_3_months | no_order_last_6_months | earliest_last_order 
+----------+--------------+---------------+------------------------+------------------------+---------------------
+ Active   |          125 |             0 |                      0 |                      0 | 2024-11-30
+ Inactive |           13 |            13 |                      0 |                      0 | 
+(2 rows)
+
