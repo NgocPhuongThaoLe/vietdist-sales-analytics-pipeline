@@ -186,112 +186,19 @@ Full tree with every file: [`docs/setup.md`](docs/setup.md#2-repository-structur
 
 ### A. Bronze Layer
 
-The Bronze layer loads the 10 source files into PostgreSQL **as delivered**, with no cleaning or business logic. It does three things: makes the raw data queryable, makes each row traceable to its source file, and makes reloads safe. All cleaning (types, phone/tax_code fixes, Unicode NFC, dropping derived columns) happens later in the Silver layer (dbt staging models).
+Loads the 10 source files into PostgreSQL schema `raw` **as delivered**, with no cleaning or business logic.
 
-| Item | Choice |
-|---|---|
-| Source location | Local folder `data/raw/` (10 files, ~25 MB, CSV + XLSX) |
-| Target | PostgreSQL 16 (Docker Compose), schema `raw` |
-| Tooling | Python 3.13, pandas, openpyxl, SQLAlchemy 2, psycopg2 |
-| Load pattern | Full refresh per source file, skipped if the file is unchanged (hash check) |
-| Load method | Postgres `COPY ... FROM STDIN` (SRC01, 119k rows, loads in ~10 s) |
-| Entry point | `python loaders/run_all.py` (loads all sources) |
+- **Load:** Python (pandas, openpyxl) + Postgres `COPY` – SRC01 (119k rows) loads in about 10 seconds
+- **Everything as text:** every column is loaded as `TEXT`, so values such as `phone` and `tax_code` keep their leading zeros; casting happens in Silver
+- **Traceable:** every row gets metadata columns (`_source_file`, `_sheet_name`, `_row_number`, `_batch_id`, `_file_hash`, `_loaded_at`)
+- **Re-runnable:** a SHA-256 hash check skips unchanged files, so a second run never creates duplicates
+- **Safe:** one transaction per file – a failed load never leaves a half-written table; schema changes stop the load with a clear message
+- **Audited:** every run is logged in `raw.ingest_log` (status, row count, duration)
+- **Config-driven:** sources are declared once in `loaders/config.py`; adding a source means adding config, not code
 
-#### Source Connection and File Parsing
+**Result:** one command (`python loaders/run_all.py`) loads all 10 sources into 11 raw tables; every row count matches the source, and a second run skips all 10.
 
-**Connection.** Database credentials are read from `.env`, which is never committed (see `.env.example`). Postgres runs in Docker with the host port from `POSTGRES_PORT` (default `5433`) mapped to `5432` in the container:
-
-    docker compose up -d postgres
-    docker compose port postgres 5432      # -> 0.0.0.0:5433
-
-`init_db.sql` is mounted into `/docker-entrypoint-initdb.d/` and runs automatically the first time the container starts on an empty volume. It creates the schemas `raw`, `staging`, `dwh` and `snapshots`, plus the table `raw.ingest_log`. The loader runs the same file at the start of every load (`ensure_log_table` in `loader.py`), so an existing database picks up new schemas or tables without a manual step.
-
-On Windows, use `127.0.0.1` instead of `localhost`. Otherwise `localhost` resolves to IPv6 `::1`, and Docker Desktop may drop the connection.
-
-**Source registry.** Every source is declared once in the `SOURCES` list in `loaders/config.py`. Each entry has the source id, the file name, the format and the target table. For Excel files, it also maps each sheet to load to a target table. Sheets not listed in that mapping are skipped. The loader loops over this registry, so adding a source means adding config, not code. Sheet names must match the Excel file exactly. If a listed sheet is missing, the source fails with a message that lists the sheets that are available.
-
-**Parsing rules** (`loaders/reader.py`):
-- **Every column is read as text** (`dtype=str`, `keep_default_na=False`). This stops pandas from changing data on read, for example turning `tax_code` into a float or dropping leading zeros. Type casting is left to Silver on purpose.
-- **Empty cells become `NULL`**, so Silver can use `not_null` tests directly. Text such as `NA` or `null` is not treated as missing and stays text.
-- **CSV**: encoding `utf-8-sig` (UTF-8, BOM-safe for Vietnamese text), comma-delimited, header on row 1.
-- **XLSX**: only the sheets listed in the registry are loaded. Summary sheets are skipped (`Summary` in SRC02, `Category_Summary` in SRC04).
-- **Multi-version sheets are unioned into one table per entity**, and `_sheet_name` records the version:
-  - SRC02: target v1 (full year) and v2 (H2 re-plan) go into `src02_sales_target`.
-  - SRC07: employee v1 and v2 go into `src07_employee_master`, and `Change_Log` goes into its own table.
-
-  This keeps the history that Silver needs for target versioning and SCD2, and a version can be filtered with a `WHERE` clause.
-- **Light tidy-up only**, with no cell values changed. Spaces around column names are trimmed. Rows where every cell is empty are dropped (the count is logged). Columns with no header (`Unnamed: n`) are dropped if they are completely empty. Column names are otherwise kept as in the source.
-
-| Source | Format | Sheets loaded | Raw table | Rows |
-|---|---|---|---|---|
-| SRC01 Sales transactions | CSV | – | `raw.src01_sales_transactions` | 119,101 |
-| SRC02 Sales target plan | XLSX | Plan_v1_Original, Plan_v2_Adjustment_H2 | `raw.src02_sales_target` | 1,332 + 618 |
-| SRC03 Customer master | CSV | – | `raw.src03_customer_master` | 2,000 |
-| SRC04 Product master | XLSX | Products | `raw.src04_product_master` | 100 |
-| SRC05 Distributor orders | XLSX | Orders | `raw.src05_distributor_orders` | 35,945 |
-| SRC06 Distributor master | CSV | – | `raw.src06_distributor_master` | 138 |
-| SRC07 Employee master | XLSX | Employee_v1_StartYear, Employee_v2_Adjustment | `raw.src07_employee_master` | 114 + 114 |
-| | | Change_Log | `raw.src07_employee_change_log` | 13 |
-| SRC08 Territory mapping | XLSX | Sheet1 | `raw.src08_territory_mapping` | 1,843 |
-| SRC09 Return transactions | CSV | – | `raw.src09_return_transactions` | 3,665 |
-| SRC10 Promotion program | XLSX | Sheet1 | `raw.src10_promotion_program` | 40 |
-
-#### Raw Data Ingestion and Metadata
-
-**One transaction per source file.** Every target table of the file is truncated and reloaded, and the `success` rows are written to `raw.ingest_log`, all in one transaction. If any step fails, nothing from that file is committed, so a failed load never leaves a half-written or mixed-version table. Tables are truncated rather than dropped, so dbt views built on `raw.*` keep working.
-
-**Failures are isolated.** If one source fails, it is logged as `failed` (with the file hash, if it was computed) in a separate transaction and the run continues with the remaining sources. `run_all.py` exits with code 1 if any source failed, so Airflow or CI can mark the run as failed.
-
-**Schema changes fail loudly.** If a file gains or loses a column, or the loader adds a metadata column, the load stops with a message naming the new and missing columns. Drop that raw table (and any views on it), then rerun with `--force`.
-
-The loader adds these metadata columns to every row:
-
-| Column | Type | Purpose |
-|---|---|---|
-| `_row_number` | BIGINT | Row in the source file or sheet (header = row 1, so the first data row is 2). Traces a failing row back to the file |
-| `_batch_id` | TEXT | 12-character run id. Groups everything loaded in one run and joins to `raw.ingest_log.batch_id` |
-| `_source_file` | TEXT | Original file name, e.g. `SRC01_sales_transactions.csv` |
-| `_sheet_name` | TEXT | Excel sheet the row came from (`NULL` for CSV); also the version key for SRC02/SRC07 |
-| `_file_hash` | TEXT | SHA-256 of the source file |
-| `_loaded_at` | TIMESTAMPTZ | Load timestamp (UTC) |
-
-**Re-runnable by design.** Before loading, the loader computes the file's SHA-256 and checks `raw.ingest_log`. If the same source already loaded successfully with the same hash, the whole file is `skipped`. If the file changed, every table from that file is reloaded. Running the loader twice therefore never creates duplicates.
-
-    python loaders/run_all.py                    # load all new/changed sources
-    python loaders/run_all.py --only SRC07       # one or more sources
-    python loaders/run_all.py --force            # reload even if unchanged
-
-The skip is based on the file content only. After changing loader code or `config.py`, run with `--force`, or the old data stays in place.
-
-**Pre-load check (optional, no database).** `python loaders/reader.py` reads every source and compares row counts with the data profile. It also flags columns that are not text, and values that look like floats (`123.0`).
-
-#### Ingestion Log
-
-`raw.ingest_log` keeps one row per sheet, or per CSV file, per run. It is the audit trail for the Bronze layer: what was loaded, when, from which file version, and whether it worked. It is created by `init_db.sql`, with an index on `(source_id, file_hash, status)` for the skip lookup.
-
-| Column | Type | Description |
-|---|---|---|
-| `log_id` | BIGSERIAL PK | |
-| `batch_id` | TEXT | Run identifier (same as `_batch_id` in the data) |
-| `source_id` | TEXT | `SRC01` … `SRC10` |
-| `file_name` | TEXT | Source file name |
-| `file_hash` | TEXT | SHA-256 of the file |
-| `sheet` | TEXT | Sheet name (`NULL` for CSV and for skipped/failed files) |
-| `target_table` | TEXT | e.g. `raw.src07_employee_master` |
-| `row_count` | INT | Rows read from the file and loaded |
-| `status` | TEXT | `success` / `skipped` (unchanged hash) / `failed` |
-| `error` | TEXT | Exception text if failed (first 2,000 characters) |
-| `started_at` / `finished_at` | TIMESTAMPTZ | Load duration |
-
-Example: check the latest run
-
-    SELECT source_id, sheet, target_table, status, row_count,
-           finished_at - started_at AS duration
-    FROM raw.ingest_log
-    WHERE batch_id = (SELECT batch_id FROM raw.ingest_log ORDER BY log_id DESC LIMIT 1)
-    ORDER BY source_id, sheet;
-
-**Bronze is done when** a single command loads all 10 sources into 11 raw tables. Each `row_count` must match the table above, and a second run must report every source as `skipped`.
+Parsing rules, metadata columns, re-run options and the ingestion log: [`docs/bronze_layer.md`](docs/bronze_layer.md).
 
 ### B. Source Profiling (findings → silver tests)
 
