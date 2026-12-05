@@ -8,6 +8,16 @@ Business rules chosen where the source data allows more than one reading. Each e
 | A-DQ09 | Territory: mapping ends at the mapped rep's resign date; credit the selling rep | Decided | 2026-11-28 |
 | A-DQ18 | Sales target: v1 H2 rows of resigned employees are superseded by v2 (option a) | Decided | 2026-11-28 |
 | A-T01 | Only v1 and v2 in the sample; the version logic handles further versions | Decided | 2026-11-28 |
+| A-DQ20 | Distributor KPIs: fill rate and on-time exclude Cancelled lines; on-time is derived from the dates | Decided | 2026-12-05 |
+| A-G01 | `dim_employees` SCD2 is built in a model from SRC07 + Change_Log, not with a dbt snapshot | Decided | 2026-12-05 |
+| A-G02 | `dim_distributors` is Type 1 (no history in the source) | Decided | 2026-12-05 |
+| A-G03 | Surrogate keys and unknown members | Decided | 2026-12-05 |
+| A-G04 | Vietnamese values kept; English labels in `*_en` columns | Decided | 2026-12-05 |
+| A-G05 | Resigned employees get a closing `Resigned` SCD2 row | Decided | 2026-12-05 |
+| A-BR2-01 | New customers: actual by `join_date`; no achievement % (target not plausible, DQ21) | Decided | 2026-12-05 |
+| A-BR2-02 | Post-resign sales are not credited to the resigned rep's target | Decided | 2026-12-05 |
+| A-BR2-03 | Employees with no target (3 Area Managers): no rows in the target mart | Decided | 2026-12-05 |
+| A-BR3-01 | Inactive distributor = SRC06 `status = 'Inactive'` | Decided | 2026-12-05 |
 
 ---
 
@@ -20,7 +30,8 @@ Business rules chosen where the source data allows more than one reading. Each e
 - `Change_Log.effective_date` (2024-07-01 for every row) is the date HR recorded the change in a batch update. It is not the resign date.
 - Rule: `is_post_resign_sale = order_date > resign_date`. The resign day itself counts as worked.
 - Sales are **flagged, never dropped**. Total net revenue must still reconcile to raw.
-- SCD2 (`dim_employee`, week 3): resigned employees get `valid_to = resign_date`; transferred employees use `Change_Log.effective_date` as the change date.
+- SCD2 (`dim_employees`, Phase 3): a resigned employee's active row ends at `resign_date`; a closing `Resigned` row runs from `resign_date + 1` to 9999-12-31 ([A-G05](#a-g05--closing-resigned-row-in-dim_employees)).
+- Transferred employees change region on `Change_Log.effective_date` (2024-07-01). This is the same column rejected above as a resign date. For transfers the other data agree with it, so it is used there: for all 5 transfers SRC07 v2 `effective_date` is also 2024-07-01, the last sale before it is on or before 2024-06-30 and the first sale after it is between 2024-07-01 and 2024-07-05 (`gold_decisions_check.sql` query 6, run 2026-12-05). For resignations the data disagree with it: every resigned rep stopped selling before 1 July.
 
 **Evidence** (`sql/profiling/dq08_resign_rule.sql`, run 2026-11-28 on raw batch `cdaee7385083`)
 
@@ -48,7 +59,7 @@ Business rules chosen where the source data allows more than one reading. Each e
 
 **Where it is applied**
 - Silver: `is_post_resign_sale` on the sales staging model; warn-level test that the flagged count is 547; test that staging net revenue equals raw.
-- Gold: `dim_employee` SCD2 validity dates as above; `fact_sales` carries the flag.
+- Gold: `dim_employees` SCD2 validity dates as above; `fact_sales` carries the flag.
 
 ---
 
@@ -65,6 +76,8 @@ Business rules chosen where the source data allows more than one reading. Each e
   - `is_off_territory` = the mapping is active on the order date (the mapped rep never resigned, or `order_date <= ` the mapped rep's `resign_date`) **and** the mapped rep <> the selling rep. Expected **0**.
   - `is_unassigned_customer` = the customer's mapped rep resigned before the order date (`order_date > resign_date`), regardless of who sold. Expected **4,739** lines (6,361,734,300 VND).
 - Breakdown: 4,739 = **4,192** sold by another rep (the DQ09 lines) + **547** sold by the resigned mapped rep himself (the DQ08 lines, which also carry `is_post_resign_sale`).
+- Amount check: 6,361,734,300 VND = 5,625,298,000 (DQ09 lines) + 736,436,300 (DQ08 lines).
+- `is_off_territory` is expected to be 0 in this sample. It is kept as an error-level test so that a future mapping file with real out-of-area selling is caught.
 - The flags are independent: `is_unassigned_customer` describes the customer's state on the order date, `is_post_resign_sale` the seller's. The 547 overlap is real, not double counting.
 
 **Check** (`sql/profiling/territory_flags_check.sql`, run 2026-11-28 on the staging views built from raw batch `cdaee7385083`)
@@ -149,3 +162,194 @@ Option (b) was chosen, with the separate flag named `is_unassigned_customer`.
 
 **Where it is applied:** `stg_sales_targets_versioned`. A new version also needs the sheet name added to the `plan_version` mapping in `stg_sales_targets` and to `accepted_values`; the count tests (1,950 rows, 1,284 latest) would change and fail on purpose.
 
+
+---
+
+## A-DQ20 – Distributor fill rate and on-time KPIs
+
+**Issue:** [DQ20](data_issues.md) – no distributor line is fully delivered; all 1,740 `Cancelled` lines still have a delivered quantity and an `actual_delivery_date`; the stored `ontime_delivery` disagrees with the delivery dates on 177 lines.
+
+**Status:** Decided 2026-12-05.
+
+**Decision**
+- **Fill rate** = Σ `qty_delivered` / Σ `qty_ordered` on lines whose `delivery_status` is not `Cancelled`. A cancelled order is not a delivery promise, so it does not count towards service quality.
+- **On-time** = `actual_delivery_date <= expected_delivery_date`, recomputed in Gold as `fact_distributor_orders.is_on_time`, on lines that are not `Cancelled`. The stored value is kept as `source_ontime_flag`, so the 177 differences stay visible.
+- Cancelled lines stay in `fact_distributor_orders` with `is_cancelled = true`; `mart_distributor_performance` reports them as their own measure (`cancelled_lines`).
+- The KPI is always a ratio of sums, never an average of the line-level `fill_rate_pct`.
+
+**Evidence** (`sql/profiling/gold_decisions_check.sql` queries 1–2, run 2026-12-05)
+
+| delivery_status | Lines | Qty ordered | Qty delivered | Fill rate % | On-time (derived) | On-time (stored) |
+|---|---|---|---|---|---|---|
+| Cancelled | 1,740 | 457,467 | 388,259 | 84.87 | 726 | 717 |
+| Delivered | 29,585 | 7,752,647 | 6,576,345 | 84.83 | 12,035 | 11,890 |
+| Partial | 4,620 | 1,209,466 | 1,025,766 | 84.81 | 1,867 | 1,844 |
+| **Total** | **35,945** | **9,419,580** | **7,990,370** | **84.83** | **14,628** | **14,451** |
+
+| Scope | Fill rate % | On-time % |
+|---|---|---|
+| All lines | 84.83 | 40.70 |
+| Excluding Cancelled (34,205 lines) | 84.82 | 40.64 |
+
+- Derived minus stored on-time = 14,628 − 14,451 = 177 (DQ20).
+- All 1,740 Cancelled lines have a delivered quantity and an actual delivery date.
+- `Delivered` lines have the same fill rate as `Partial` (≈ 84.8 %), so `delivery_status` does not say whether the full quantity arrived. The KPI uses quantities, not the status.
+- Excluding Cancelled changes the KPIs by less than 0.1 point in this sample. The rule is chosen for its meaning, not its effect.
+
+**Options rejected:** (a) include Cancelled lines (mixes cancelled orders into service quality); (b) use the stored `ontime_delivery` (counts 177 early or on-time deliveries as late).
+
+**Where it is applied:** `fact_distributor_orders` (`is_cancelled`, `is_on_time`, `source_ontime_flag`), `mart_distributor_performance`. Tests: `is_on_time` differs from `source_ontime_flag` on exactly 177 lines (warn); mart fill rate equals the ratio recomputed from the fact (error).
+
+---
+
+## A-G01 – SCD2 built in a model, not a dbt snapshot
+
+**Status:** Decided 2026-12-05.
+
+**Decision:** `dim_employees` is a dbt model that builds the 2024 history from SRC07 (employee versions v1/v2, `resign_date`) and the SRC07 Change_Log (`stg_employee_changes`).
+
+**Why:** a dbt snapshot records a change only when it sees the source change between two runs. It cannot rebuild history that happened before its first run, and all 2024 changes are already in the files. The model rebuilds the full history from the change records on every run.
+
+**Later:** once new monthly files arrive (Airflow phase), a snapshot on `stg_employees` can track changes from then on.
+
+---
+
+## A-G02 – `dim_distributors` is Type 1
+
+**Status:** Decided 2026-12-05. Trade-off.
+
+**Decision:** SRC06 has one state per distributor and no dated changes (no supervisor or region history), so `dim_distributors` is Type 1. README §I.E said Type 2 and is corrected.
+
+**Effect:** a distributor's region and supervisor are today's values for all 2024 orders. If a future SRC06 carries change dates, the dim moves to SCD2 like `dim_employees`.
+
+---
+
+## A-G03 – Surrogate keys and unknown members
+
+**Status:** Decided 2026-12-05.
+
+**Decision**
+- Surrogate keys use `dbt_utils.generate_surrogate_key` (md5 of the business key), so they are stable across rebuilds.
+- Type 1 dims hash the business key (`customer_id`, `product_id`, `distributor_id`); `dim_employees` (SCD2) hashes `employee_id` + `valid_from`.
+- Every dim has one unknown member row: key `'-1'`, text columns `'UNKNOWN'`. A fact row whose business key finds no dim row gets `'-1'`; a test checks that each fact has 0 such rows.
+- `dim_date` uses `date_key` = `yyyymmdd` integer.
+
+---
+
+## A-G04 – Vietnamese values, English labels
+
+**Status:** Decided 2026-12-05.
+
+**Decision:** Gold keeps every Vietnamese source value unchanged (the value as delivered is the audit trail). Categorical columns get an English twin `*_en`, used by Power BI:
+
+| Column | Vietnamese → English |
+|---|---|
+| region | Miền Bắc → North, Miền Trung → Central, Miền Nam → South |
+| customer_type | Tạp hóa → Grocery store, Siêu thị → Supermarket, Cửa hàng tiện lợi → Convenience store, Nhà hàng → Restaurant, Canteen → Canteen, Online Seller → Online seller |
+| category | Thực phẩm → Food, Thức uống → Beverages, Gia dụng → Household, Chăm sóc cá nhân → Personal care |
+| tier | Nhà phân phối cấp 1 → Tier 1 distributor, Đại lý cấp 2 → Tier 2 agent, Điểm bán lẻ → Retail outlet |
+| payment_method | Tiền mặt → Cash, Chuyển khoản → Bank transfer, Công nợ → Credit |
+| change_type | Nghỉ việc → Resigned, Chuyển vùng → Region transfer |
+| gender | Nam → Male, Nữ → Female |
+
+An `accepted_values` test on every `*_en` column fails if a new source value has no label.
+
+---
+
+## A-G05 – Closing `Resigned` row in `dim_employees`
+
+**Issue:** with `valid_to = resign_date` only, the 547 post-resign sales (A-DQ08) would have no employee row valid on their order date, so they would fail the `fact_sales` → `dim_employees` relationship test or lose their employee.
+
+**Status:** Decided 2026-12-05.
+
+**Decision**
+- A resigned employee's last active row ends at `resign_date` (the resign day counts as worked, A-DQ08).
+- A closing row with `status = 'Resigned'`, the same region and team, runs from `resign_date + 1` to 9999-12-31. It is the employee's `is_current` row.
+- Every order date then matches exactly one row; the 547 lines join to a `Resigned` row, which agrees with `is_post_resign_sale`.
+
+**Expected rows** (`gold_decisions_check.sql` query 7, run 2026-12-05): 114 employees + 5 transfer rows + 8 `Resigned` rows = **127**, plus 1 unknown member.
+
+**Tests:** no overlapping or missing days per employee; one `is_current` row per employee; every `is_post_resign_sale` line joins to a `Resigned` row and no other line does (error).
+
+---
+
+## A-BR2-01 – New-customer actual
+
+**Issue:** SRC02 sets `target_new_customers` per rep and month, but no source says when a customer is "new". The targets are also not reachable with this customer base ([DQ21](data_issues.md)).
+
+**Status:** Decided 2026-12-05.
+
+**Evidence** (`gold_decisions_check.sql` queries 3, 3b, run 2026-12-05)
+
+| Month | Target (latest) | (a) First order in SRC01 | (b) `join_date` |
+|---|---|---|---|
+| Jan | 791 | 1,187 | 29 |
+| Feb | 810 | 168 | 25 |
+| Mar | 846 | 153 | 28 |
+| Apr–Dec | 794–979 per month | 11–76 per month | 0 |
+| **Year** | **10,744** | **1,802** | **82** |
+
+- SRC03 has 2,000 customers: 1,918 joined before 2024 (from 2018-01-01), 82 in 2024 (last `join_date` 2024-03-29).
+- The yearly target (10,744) is more than 5 times the whole customer base, so no definition can make achievement meaningful.
+- (a) counts a customer as new in the month of their first order in the data. Because the data start on 2024-01-01, 1,187 existing customers look new in January.
+- (b) counts real sign-ups (`join_date`), the business meaning of "new customer".
+
+**Decision**
+- `actual_new_customers` = customers whose `join_date` falls in the month (option b). Each one is credited to the rep and region of the customer's first order; a customer with no order counts in the company total only.
+- `mart_sales_vs_target` shows `target_new_customers` and `actual_new_customers` side by side but does **not** compute a new-customer achievement %. Revenue and quantity achievement are unaffected.
+- The target issue is logged as DQ21 and named in the Power BI notes.
+
+**Option rejected:** (a) first order in the data, because it measures the start of the data window, not customer acquisition.
+
+---
+
+## A-BR2-02 – Post-resign sales and targets
+
+**Issue:** the 547 post-resign lines (736,436,300 VND) fall in months where the resigned reps still have a latest (v1) target.
+
+**Status:** Decided 2026-12-05.
+
+**Evidence** (`gold_decisions_check.sql` query 4, run 2026-12-05)
+
+| Month | Lines | Net (VND) | Employees | Lines with a latest target that month |
+|---|---|---|---|---|
+| May 2024 | 3 | 2,533,000 | 1 | 3 |
+| Jun 2024 | 544 | 733,903,300 | 8 | 544 |
+| **Total** | **547** | **736,436,300** | **8** | **547** |
+
+**Decision:** post-resign sales do **not** count towards the resigned rep's achievement. `mart_sales_vs_target` shows them as a separate measure `post_resign_revenue`. Region and company totals still include them, so revenue still reconciles to raw.
+
+**Why:** a rep who has left cannot have earned these sales; counting them would add up to 733.9m VND to the June achievement of the 8 resigned reps. The sales are real, so they stay in every total.
+
+**Option rejected:** count them as the rep's actual (simpler, but credits people who no longer work there).
+
+---
+
+## A-BR2-03 – Employees with no target
+
+**Issue:** 114 employees, 111 with target rows.
+
+**Status:** Decided 2026-12-05.
+
+**Evidence** (`gold_decisions_check.sql` query 5, run 2026-12-05): EMP1112, EMP1113, EMP1114, all `Area Manager`, 0 sales lines.
+
+**Decision:** Area Managers do not sell and have no target, so they have no rows in `mart_sales_vs_target`. They stay in `dim_employees`. If a future file gives them sales, the mart shows those sales with target and achievement NULL (not 0 %).
+
+---
+
+## A-BR3-01 – Inactive distributors
+
+**Issue:** BR3 asks which distributors are inactive. Two possible rules: SRC06 `status`, or no orders in the last N months.
+
+**Status:** Decided 2026-12-05.
+
+**Evidence** (`gold_decisions_check.sql` query 8, run 2026-12-05)
+
+| status | Distributors | Never ordered | No order in last 3 / 6 months | Earliest last order |
+|---|---|---|---|---|
+| Active | 125 | 0 | 0 / 0 | 2024-11-30 |
+| Inactive | 13 | 13 | – | – |
+
+**Decision:** `is_inactive = (status = 'Inactive')`. In this sample both rules give the same 13 distributors, and the status is the business's own label. An N-month rule is not needed.
+
+**Where it is applied:** `dim_distributors.is_inactive`, `mart_distributor_performance`. Test: inactive distributors have 0 order lines (warn).

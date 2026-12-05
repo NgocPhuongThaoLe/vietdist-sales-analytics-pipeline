@@ -9,8 +9,6 @@ Power BI Desktop connects to the Gold layer to report on sales performance and d
 
 ## Project Status
 
-## Project Status
-
 | Phase | Scope | Status | Version |
 |---|---|---|---|
 | 1. Design | Source exploration, business requirements BR1–BR5, star schema, ELT architecture | Done | 0.1.0 – 0.1.1 |
@@ -214,12 +212,11 @@ Turns the raw tables into clean, typed and tested dbt staging views in schema `s
 
 Build commands, cleaning steps, target versioning and validation: [`docs/silver_layer.md`](docs/silver_layer.md).
 
-### D. Gold Layer
+### C. Gold Layer
 #### Fact and Dimension Tables
 #### Sales vs. Target Mart
 #### Distributor Performance Mart
 
-### E. Orchestration and Error Handling
 
 ## IV. Testing and Validation
 
