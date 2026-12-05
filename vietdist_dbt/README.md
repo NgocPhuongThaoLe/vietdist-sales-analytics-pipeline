@@ -1,15 +1,73 @@
-Welcome to your new dbt project!
+# vietdist_dbt
 
-### Using the starter project
+dbt Core project for the VietDist warehouse. It transforms the raw tables loaded by the Python loaders (schema `raw`) into tested staging views (Silver, schema `staging`) and, from Phase 3, the star schema and marts (Gold, schema `dwh`).
 
-Try running the following commands:
-- dbt run
-- dbt test
+Project overview: [README](../README.md). Silver details: [`docs/silver_layer.md`](../docs/silver_layer.md).
 
+## Status
 
-### Resources:
-- Learn more about dbt [in the docs](https://docs.getdbt.com/docs/introduction)
-- Check out [Discourse](https://discourse.getdbt.com/) for commonly asked questions and answers
-- Join the [chat](https://community.getdbt.com/) on Slack for live discussions and support
-- Find [dbt events](https://events.getdbt.com) near you
-- Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
+| Layer | Folder | Schema | Materialisation | Status |
+|---|---|---|---|---|
+| Silver | `models/staging/` | `staging` | view | ✅ 13 models, 185 tests (182 pass, 3 warn, 0 error) |
+| Gold | `models/dwh/` | `dwh` | table | ⏳ Planned (Phase 3) |
+| SCD2 snapshot | `snapshots/` | `snapshots` | snapshot | ⏳ Planned (`dim_employee`) |
+
+## Structure
+
+```text
+vietdist_dbt/
+├── dbt_project.yml          # Folder → schema and materialisation
+├── packages.yml             # dbt_utils 1.4.1
+├── profiles.example.yml     # Template for ~/.dbt/profiles.yml (reads .env variables)
+├── models/
+│   └── staging/
+│       ├── _sources.yml     # The 11 raw tables
+│       ├── _stg_models.yml  # Column docs and tests for every staging model
+│       └── stg_*.sql        # 13 models: 6 masters, 5 facts, 2 sales targets
+├── macros/
+│   ├── clean_text.sql       # Fake nulls → NULL, trim, Unicode NFC
+│   ├── clean_code.sql       # clean_text + upper-case, for ids and codes
+│   └── generate_schema_name.sql  # Use schema names exactly as configured
+└── tests/
+    ├── generic/             # row_count_equals
+    └── staging/             # Singular tests: assert_* (error), warn_* (known issues)
+```
+
+## Run
+
+From the project root, load `.env` into the terminal, then move into this folder:
+
+```powershell
+. .\scripts\load_env.ps1
+cd vietdist_dbt
+dbt deps
+dbt build
+```
+
+On macOS/Linux, load the environment with `source scripts/load_env.sh`.
+
+Useful commands:
+
+| Command | What it does |
+|---|---|
+| `dbt debug` | Checks the connection and which `profiles.yml` is used |
+| `dbt build` | Builds all models and runs all tests in dependency order |
+| `dbt build -s staging` | Only the staging models and their tests |
+| `dbt build -s stg_returns+` | One model and everything downstream of it |
+| `dbt test -s stg_sales_transactions` | Tests for one model, without rebuilding |
+| `dbt ls -s source:raw.src07_employee_master+` | What depends on one raw table |
+| `dbt docs generate` then `dbt docs serve` | Lineage graph and column catalogue at `http://localhost:8080` |
+
+The connection setup (`profiles.yml`, environment variables) is explained in [`docs/setup.md`](../docs/setup.md#3-environment-variables-and-dbt-profile).
+
+## Conventions
+
+- **Sources and refs.** Raw tables are read only through `{{ source('raw', ...) }}`; models refer to each other only with `{{ ref() }}`.
+- **Naming.** Staging models are `stg_<entity>`; Gold will use `dim_`, `fact_`, `bridge_` and `mart_`.
+- **One cleaning path.** Every text column goes through `clean_text()`; every id and code through `clean_code()`.
+- **Traceable steps.** Each cleaning step in the SQL has a comment with its data issue (DQ) or assumption (A-) ID from [`docs/data_issues.md`](../docs/data_issues.md) and [`docs/assumptions_log.md`](../docs/assumptions_log.md).
+- **Lineage columns kept.** `_source_file`, `_sheet_name`, `_row_number`, `_batch_id`, `_loaded_at` stay in every staging model.
+- **Test severity.**
+  - `error` for anything that must hold: keys, relationships, accepted values, row counts, reconciliation.
+  - `warn` only for a known, accepted issue. These tests use `warn_if: != 0` and `error_if: != <count>`, so they warn at the documented count and fail the build if it changes.
+- **Expected numbers are never estimated.** Every row count and amount in a test comes from `docs/data_issues.md` or a profiling script in [`sql/profiling/`](../sql/profiling/).
