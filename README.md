@@ -9,31 +9,20 @@ Power BI Desktop connects to the Gold layer to report on sales performance and d
 
 ## Project Status
 
-Week 1 – Bronze layer (v0.2.0):
-- Bronze load: verified 2026-11-27. All 10 sources load into 11 raw tables, every row count matches section II.E, and a second run skips all 10 sources.
-- Item 7, source profiling (v0.2.2): done 2026-11-28. All 19 findings in [`docs/data_issues.md`](docs/data_issues.md) are verified with a count from a script in `sql/profiling/` or a saved notebook output; 0 partial, 0 unverified. One business rule is still open: A-DQ18 (how the 48 v1 H2 target rows of resigned employees count as latest) in [`docs/assumptions_log.md`](docs/assumptions_log.md).
-- Silver baseline (v0.2.3): one staging model in plain SQL, `staging.stg_sales_transactions`, passes 13 of 13 plain-SQL tests (section III.C). dbt is set up: `dbt deps`, `dbt debug` and `dbt parse` pass, `_sources.yml` declares the 11 raw tables; no dbt models yet.
-- Silver masters (v0.2.4): 6 dbt staging models (customers, products, employees, employee changes, distributors, territory mapping); `dbt build -s staging` gives PASS=71, WARN=1, ERROR=0. Open rules: A-DQ09 and A-DQ18 in [`docs/assumptions_log.md`](docs/assumptions_log.md).
-- Silver facts (v0.2.5): 5 more dbt staging models (sales, distributor orders, returns, promotions, promotion × product). `dbt build` gives PASS=157, WARN=3, ERROR=0; staging net revenue = raw (158,957,563,200 VND).
-- **Phase 2 Silver done (v0.3.0):** 13 dbt staging models incl. target versioning (A-DQ18). `dbt build`: 185 tests, 182 pass, 3 warn, 0 error; every DQ issue has a named test ([coverage](docs/data_issues.md#test-coverage)); all rows and amounts reconcile to raw.
-- Next: Phase 3 Gold – `dim_date`, SCD2 snapshot `dim_employee`, the other dims, facts (with the A-DQ09 territory flags) and marts.
+## Project Status
 
-## Changelog
-| Date | Version | Changes |
-| --- | --- | --- |
-| 2026-11-28 | 0.3.0 | - Phase 2 done: `stg_sales_targets`, `stg_sales_targets_versioned` (is_latest, valid_from/to).<br>- A-DQ09, A-DQ18 decided; A-T01 added.<br>- `dbt build`: 13 models, 185 tests (182 pass, 3 warn).<br>- Test coverage table in `data_issues.md`; README III.C, IV.A, IV.E filled. |
-| 2026-11-28 | 0.2.5 | - dbt staging facts: sales (migrated), distributor orders, returns, promotions, bridge.<br>- `dbt build`: 11 models, 149 tests (146 pass, 3 warn).<br>- DQ20 added: SRC05 derived columns, 177 `ontime_delivery` mismatches.<br>- `pain_points.md`: "After dbt" section with before/after numbers. |
-| 2026-11-28 | 0.2.4 | - dbt staging: 6 master models, 66 tests (65 pass, 1 warn).<br>- Macros `clean_text`, `clean_code`; generic test `row_count_equals`.<br>- DQ12/DQ13 reworded: read-time only, raw values correct.<br>- Added open decision A-DQ09 (off-territory rule). |
-| 2026-11-28 | 0.2.3 | - Silver (plain SQL): `stg_sales_transactions` + 13 tests in `sql/silver/` (13/13 pass).<br>- Added `docs/pain_points.md` (why dbt).<br>- dbt: `dbt_utils` 1.4.1, `_sources.yml` (11 raw tables).<br>- Fix: PowerShell UTF-8 tip in `sql/profiling/README.md`. |
-| 2026-11-28 | 0.2.2 | - Profiling done: all 19 findings in `docs/data_issues.md` verified.<br>- New scripts in `sql/profiling/`: `derived_columns_src01.sql` (DQ14), `order_header_consistency.sql` (DQ15), `target_overlap.sql` (DQ18), `returns_on_undelivered.sql` (DQ16), `off_territory_sales.sql` (DQ09), `territory_vs_transfers.sql` (DQ11), `promotion_products.sql` (DQ17).<br>- `docs/assumptions_log.md`: added A-DQ18 (open – decision needed).<br>- `sql/profiling/README.md`: every script with pass condition and result.<br>- README: project status, section I.D and III.B match the profiling results; DQ08 counts added; `assumptions_log.md` no longer marked planned. |
-| 2026-11-27 | 0.2.1 | - Raw tables: empty cells → `NULL`; added `_row_number` for traceability.<br>- `init_db.sql` is the single source for schemas and `ingest_log`; loader stops on column changes.<br>- Config: port `5433` consistent, added `profiles.example.yml` + env scripts, dbt `marts:` → `dwh:`.<br>- Profiling: `docs/data_issues.md` + 5 scripts in `sql/profiling/`.<br>- Cleanup: unused code/files removed, `requirements.txt` direct deps only, README matches repo. |
-| 2026-11-26 | 0.2.0 | - Added `loader.py` and `run_all.py`.<br>- Removed old `db.py` and `load_raw.py` (replaced by `loader.py` + `run_all.py`).<br>- Added `init_db.sql` (schemas `raw`, `staging`, `dwh`, `snapshots` + `raw.ingest_log` with lookup index).<br>- Switched raw load from multi-row INSERT to Postgres `COPY` (SRC01 119k rows: minutes → ~10 s).<br>- Fixed sheet names in `config.py`.<br>- `reader.py` self-check: updated expected row counts to the real sheet names; a missing expected count is now flagged as `CHECK` instead of passing; the float-like check (`123.0`) now runs on ID/code/phone/tax columns only.<br>- Fixed Docker port mapping to `5433:5432`; use `127.0.0.1` as host on Windows.<br>- All 10 sources loaded into 11 raw tables; row counts match the data profile.<br>- Rewrote README Section III.A to match the implementation. |
-| 2026-11-24 | 0.1.5 | - Added `reader.py`. |
-| 2026-11-23 | 0.1.4 | - Added Bronze layer development documentation to the README (Section III.A)<br>- Added `config.py` as the central configuration module for the loaders. |
-| 2026-11-22 | 0.1.3 | - Set up the project structure for PostgreSQL, Python loaders, dbt, and Power BI.<br>- Added Docker Compose, database initialization, and environment configuration files.<br>- Updated the README with the local setup steps and repository layout. |
-| 2026-11-21 | 0.1.2 | - Added the Configuration and Setup section to the README.<br>- Configured dbt to read PostgreSQL connection settings from environment variables.<br>- Documented how to load `.env` variables and verify the connection with `dbt debug`. |
-| 2026-11-17 | 0.1.1 | - Completed inital exploration<br>- Simplified B. Initial File Exploration.<br>- Added `notebooks/01_source_columns.ipynb` to list columns and inferred data types.<br>- Documented E. Business Requirements (BR1–BR5).<br>- Designed the data model<br>- Documented the ELT architecture and the data flow.|
-| 2026-11-16 | 0.1.0 | - Initial project setup and README overview.<br>- Project folder structure defined; source files stored locally in `data/raw/`.<br>- Added source exploration notebook.<br>- Documented B. Data Sources and Exploration: Source Inventory for all 10 files (grain, contents, keys).<br>- Documented C. Data Scope and Volume and data volume.<br>- Documented D. Known Data Quality Issues. |
+| Phase | Scope | Status | Version |
+|---|---|---|---|
+| 1. Design | Source exploration, business requirements BR1–BR5, star schema, ELT architecture | Done | 0.1.0 – 0.1.1 |
+| 2. Setup | Docker Compose PostgreSQL, `.env` config, dbt profile, repo structure | Done | 0.1.2 – 0.1.3 |
+| 3. Bronze | Load 10 sources into 11 raw tables; hash check, `raw.ingest_log` |  Done | 0.1.4 – 0.2.1 |
+| 4. Silver | 20 data issues profiled and verified; 13 dbt staging models, 185 tests (182 pass, 3 warn, 0 error); rows and net revenue reconcile to raw | Done | 0.2.2 – 0.3.0 |
+| 5. Gold | `dim_date`, SCD2 `dim_employee`, other dims, facts, marts | Next | 0.4.0 |
+| 6. Power BI | 3 core report pages (sales, sales vs target, distributor service) | Planned | 1.0.0 |
+
+
+Current version: **0.3.0**. Full history: [`docs/changelog.md`](docs/changelog.md).
+
 
 ## I. Design
 ### A. Users and Purpose
@@ -41,83 +30,31 @@ Week 1 – Bronze layer (v0.2.0):
 
 **Purpose:** This project helps VietDist sales managers and distribution teams track sales trends and performance, and identify distribution issues that need attention.
 
-### B. Data Sources and Exploration
+### B. Data Sources
 
-#### Source Inventory
-- **Number of files:** 10
-- **File types:** CSV and XLSX
-- **Data sources:** Simulated exports from the company's ERP, CRM, and HR systems
-- **Data period:** 01/01/2024 to 31/12/2024
-- **Total size:** Approximately 25 MB
+- **Files:** 10 CSV/XLSX files, 165,023 rows, about 25 MB
+- **Origin:** simulated ERP, CRM and HR exports of a Vietnamese FMCG distributor
+- **Period:** calendar year 2024, currency VND
+- **Facts:** sales lines, distributor order lines, returns, sales targets (two plan versions: v1 full year, v2 H2 re-plan)
+- **Masters:** customers, products, employees, distributors, territory mapping, promotions
+- **Language:** text values in Vietnamese, normalised to Unicode NFC in staging
 
-#### Initial File Exploration
-
-Used [source columns notebook](notebooks/01_source_columns.ipynb) to inspect column names and data types in the source files.
-
-| ID | File | Sheet | Cols | Columns (data type) |
-|---|---|---|---|---|
-| SRC01 | SRC01_sales_transactions.csv | – | 21 | `order_id` text, `order_date` text, `order_month` int, `order_quarter` int, `order_year` int, `customer_id` text, `region` text, `province` text, `channel` text, `employee_id` text, `product_id` text, `product_category` text, `quantity` int, `unit_price` int, `discount_pct` int, `discount_amount` float, `gross_amount` int, `net_amount` float, `delivery_status` text, `payment_method` text, `payment_status` text |
-| SRC02 | SRC02_sales_target_plan.xlsx | `Plan_v1_Original` / `Plan_v2_Adjustment_H2` | 13 | `plan_version` text, `version_date` text, `effective_from` text, `effective_to` text, `employee_id` text, `employee_name` text, `region` text, `team` text, `year` int, `month` int, `target_revenue` int, `target_quantity` int, `target_new_customers` int |
-| SRC03 | SRC03_customer_master.csv | – | 12 | `customer_id` text, `customer_name` text, `customer_type` text, `channel` text, `province` text, `region` text, `address` text, `phone` int, `tax_code` float, `join_date` text, `credit_limit` int, `status` text |
-| SRC04 | SRC04_product_master.xlsx | `Products` | 10 | `product_id` text, `product_name` text, `category` text, `sub_category` text, `unit` text, `unit_price` int, `cost_price` int, `weight_gram` int, `status` text, `launch_date` text |
-| SRC05 | SRC05_distributor_orders.xlsx | `Orders` | 21 | `order_id` text, `order_date` text, `order_month` int, `order_quarter` int, `distributor_id` text, `region` text, `channel` text, `product_id` text, `product_category` text, `qty_ordered` int, `qty_delivered` int, `fill_rate_pct` float, `unit_price_list` int, `distributor_price` int, `gross_amount` int, `delivered_amount` int, `expected_delivery_date` text, `actual_delivery_date` text, `ontime_delivery` text, `delivery_status` text, `payment_terms` text |
-| SRC06 | SRC06_distributor_master.csv | – | 14 | `distributor_id` text, `distributor_name` text, `tier` text, `channel` text, `province` text, `region` text, `contact_person` text, `phone` int, `email` text, `tax_code` int, `join_date` text, `credit_limit` int, `status` text, `assigned_supervisor_id` text |
-| SRC07 | SRC07_employee_master.xlsx | `Employee_v1_StartYear` | 15 | `employee_id` text, `full_name` text, `gender` text, `date_of_birth` text, `join_date` text, `position` text, `region` text, `team` text, `email` text, `phone` int, `status` text, `version` text, `effective_date` text, `resign_date` float, `transfer_note` float |
-| SRC07 | SRC07_employee_master.xlsx | `Employee_v2_Adjustment` | 15 | Same columns as v1; `resign_date` text, `transfer_note` text |
-| SRC07 | SRC07_employee_master.xlsx | `Change_Log` | 8 | `employee_id` text, `employee_name` text, `change_type` text, `effective_date` text, `old_region` text, `new_region` text, `old_team` text, `new_team` text |
-| SRC08 | SRC08_territory_mapping.xlsx | `Sheet1` | 8 | `territory_id` text, `employee_id` text, `customer_id` text, `region` text, `team` text, `effective_date` text, `expiry_date` text, `version` text |
-| SRC09 | SRC09_return_transactions.csv | – | 14 | `return_id` text, `original_order_id` text, `return_date` text, `return_month` int, `customer_id` text, `employee_id` text, `product_id` text, `region` text, `province` text, `return_quantity` int, `unit_price` int, `return_amount` int, `return_reason` text, `status` text |
-| SRC10 | SRC10_promotion_program.xlsx | `Sheet1` | 14 | `promotion_id` text, `promotion_name` text, `promotion_type` text, `target_channel` text, `target_region` text, `start_date` text, `end_date` text, `applicable_products` text, `discount_pct` int, `min_order_quantity` int, `budget_vnd` int, `actual_cost_vnd` int, `status` text, `created_by` text |
+File list, volume, scope rules and column types: [`data_sources.md`](docs/data_sources.md).
 
 
-### C. Data Scope and Volume
-#### Data Scope
-- One company, Vietnam only, currency VND.
-- Period: 01/01/2024 to 31/12/2024
-- Sales to retail customers (SRC01) and orders from distributors (SRC05) are separate processes and get separate fact tables.
-- Language: the data comes from a Vietnamese company, so text values are in Vietnamese with diacritics (e.g. region `Miền Nam`, payment method `Công nợ`, return status `Đã xử lý`, customer and employee names). Column names are already in English.
-  - All files are read and stored as UTF-8, and text is normalised to Unicode NFC in staging so that visually identical values match in joins and group-bys.
-  - Names, addresses and other free text stay in Vietnamese. Low-cardinality categorical fields (region, customer type, payment method, return reason, return status, promotion type, product category) get an English label alongside the original value, for the dashboard and an English-speaking audience.
+### C. Known Data Quality Issues
 
-#### Data Volume
+The source files contain deliberate quality issues. Bronze loads them as-is; Silver handles and tests them. 20 issues are verified with SQL scripts, and each one has a named dbt test.
 
-| ID | File | Type | Sheets used | Rows | Columns | Size (MB) |
-|---|---|---|---|---|---|---|
-| SRC01 | SRC01_sales_transactions.csv | Fact | – | 119,101 (50,000 orders) | 21 | 20.62 |
-| SRC02 | SRC02_sales_target_plan.xlsx | Fact (plan) | Plan_v1_Original, Plan_v2_Adjustment_H2 | 1,950 (1,332 + 618) | 13 | 0.11 |
-| SRC03 | SRC03_customer_master.csv | Dimension | – | 2,000 | 12 | 0.38 |
-| SRC04 | SRC04_product_master.xlsx | Dimension | Products | 100 | 10 | 0.01 |
-| SRC05 | SRC05_distributor_orders.xlsx | Fact | Orders | 35,945 (8,000 orders) | 21 | 3.53 |
-| SRC06 | SRC06_distributor_master.csv | Dimension | – | 138 | 14 | 0.03 |
-| SRC07 | SRC07_employee_master.xlsx | Dimension | Employee_v1_StartYear, Employee_v2_Adjustment, Change_Log | 241 (114 + 114 + 13) | 15 / 15 / 8 | 0.03 |
-| SRC08 | SRC08_territory_mapping.xlsx | Mapping | Sheet1 | 1,843 | 8 | 0.07 |
-| SRC09 | SRC09_return_transactions.csv | Fact | – | 3,665 | 14 | 0.49 |
-| SRC10 | SRC10_promotion_program.xlsx | Dimension | Sheet1 | 40 | 14 | 0.01 |
-| **Total** | **10 files** | | | **165,023** | | **25.3** |
+- **Sales after resignation:** 547 sales lines (736M VND) by 8 employees after their resign date – flagged, never dropped
+- **Stale territory mapping:** not updated for the 8 resignations and 5 July transfers; 157 customers have no mapping
+- **Two target plan versions:** v1 and v2 overlap for July–December; the latest version is chosen per employee-month
+- **Derived columns stored in facts:** month, amounts, on-time flag; 177 `ontime_delivery` values disagree with the dates
+- **Multi-value field:** promotion `applicable_products` holds several ids separated by `|`, split into a bridge table (145 pairs)
 
-Report sheets (`Summary` in SRC02, `Category_Summary` in SRC04) are excluded from the row counts and are not loaded. They hold aggregates that can be recomputed from the detail sheets, so they are used only as reconciliation checks.
+Full list with counts, evidence, handling and tests: [`docs/data_issues.md`](docs/data_issues.md). Business rules chosen for ambiguous cases: [`docs/assumptions_log.md`](docs/assumptions_log.md).
 
-**Observations**
-- The three transaction facts (SRC01, SRC05, SRC09) hold 158,711 rows, about 96% of all data. SRC01 alone is about 82% of the size on disk.
-- The dimensions are small: from 40 promotions to 2,000 customers.
-- At about 165k rows and 25 MB, the whole dataset fits in memory and a full reload takes seconds. Incremental loading is not needed for performance; it is planned for SRC01 later to show the pattern for a growing sales table. Today every source is a full refresh.
-
-### D. Known Data Quality Issues
-
-The source files contain deliberate quality issues. Bronze loads them as-is; Silver handles and tests them. Full list, counts and evidence: [`docs/data_issues.md`](docs/data_issues.md).
-
-- Grain and foreign keys are clean: SRC01 and SRC05 are unique on `order_id` + `product_id`, and every return, distributor supervisor, customer, product and employee reference resolves.
-- Sales after an employee's resign date: 547 lines, 736,436,300 VND net, across 8 employees (rule `order_date > resign_date`, see [`docs/assumptions_log.md`](docs/assumptions_log.md)). Sales by a rep who is not the customer's mapped rep: 4,192 lines (5,625,298,000 VND), all in July–December and all to customers still mapped to the 8 resigned employees.
-- 157 customers have no territory mapping. The mapping was not updated for the 5 July region transfers: all 85 SRC08 rows of these employees still show the old region.
-- `phone` and `tax_code` are read as numbers by default (leading zeros lost); `tax_code` is 51.7% null in SRC03.
-- SRC01 stores derived columns (month, quarter, year, amounts). All match their base columns except `discount_amount`, which is rounded half-to-even to 100 VND (13,971 rows differ by up to 50 VND). `delivery_status`, `payment_method` and `payment_status` differ between lines of the same order (10,904, 28,666 and 18,861 of 50,000 orders), so they are line-level.
-- Returns linked to sales lines that were cancelled or still delivering: 0. All 3,665 returns point to a delivered line.
-- SRC10 `applicable_products` holds several product ids separated by `|` (36 of 40 promotions; 145 promotion × product pairs, all in the product master).
-- Sales target v1 and v2 overlap for July–December: 618 v1 rows are re-planned in v2; 48 v1 rows of the 8 resigned employees have no v2 row (rule open, A-DQ18).
-- SRC05 stores derived columns too: all match except `ontime_delivery` (177 early or on-time lines stored as `No`, DQ20).
-- 219 SRC05 `expected_delivery_date` values fall in 2025, so `dim_date` must reach 2025-01-02. SRC08 uses `9999-12-31` as an open end date.
-
-### E. Business Requirements
+### D. Business Requirements
 The warehouse must answer five groups of business questions (BR1–BR5). Each requirement decides which facts, dimensions and marts are built in section F. BR1–BR3 are the priority for v1.0 (the three core Power BI pages); BR4–BR5 follow after v1.0.
 
 #### Business Requirements
@@ -130,27 +67,23 @@ The warehouse must answer five groups of business questions (BR1–BR5). Each re
 | BR4 | Returns | Sales managers, distribution operations | What share of sales comes back, for which products, customers and reasons? Are returns linked to orders that were never delivered? | SRC09, SRC01 | After v1.0 |
 | BR5 | Promotions | Sales managers | Did sales of covered products rise during each promotion? Did the promotion stay within budget? | SRC10, SRC01, SRC04 | After v1.0 |
 
-### F. Data model - star schema overview
+### E. Data Model – Star Schema
 
-
-| Table | Type | Description | SCD type | 
+| Table | Type | Grain / description | SCD type |
 |---|---|---|---|
-| `dim_date` | Dimension | Calendar: day, week, month, quarter, year, FY | N/A (static) | 
-| `dim_employees` | Dimension | Sales reps + history of region/team changes and resignations (from `Change_Log`) | SCD Type 2 | 
-| `dim_customers` | Dimension | Customers: type, territory, tax code, phone | SCD Type 1 | 
-| `dim_products` | Dimension | Products: category, brand, unit, list price, cost price | SCD Type 1 |
-| `dim_distributors` | Dimension | Distributors: region, assigned supervisor | SCD Type 2 | 
-| `fact_sales` | Fact | Sales transactions. Grain: 1 order line (`order_id` + `product_id`) | – | 
-| `fact_targets` | Fact | Sales targets. Grain: employee × month × version (v1 full year, v2 H2 re-plan) | Temporal (versioned) | 
-| `fact_returns` | Fact | Returned goods. Grain: 1 returned line, linked to the original sale | – | 
-| `fact_distributor_orders` | Fact | Distributor orders. Grain: 1 order line; ordered vs delivered qty, promised vs actual date | – | 
-| `mart_sales_vs_target` | Mart | Monthly actual vs target, credited to the rep/region valid on the order date | – | 
-| `mart_distributor_performance` | Mart | Fill rate, on-time delivery %, inactive distributors | – | 
+| `dim_date` | Dimension | Calendar: day, week, month, quarter, year | Static |
+| `dim_employees` | Dimension | Sales reps, with region/team changes and resignations from `Change_Log` | Type 2 |
+| `dim_customers` | Dimension | Customer type, territory, tax code, phone | Type 1 |
+| `dim_products` | Dimension | Category, unit, list price, cost price | Type 1 |
+| `dim_distributors` | Dimension | Region, assigned supervisor | Type 2 |
+| `fact_sales` | Fact | 1 sales order line (`order_id` + `product_id`) | – |
+| `fact_targets` | Fact | Employee × month × plan version (v1 full year, v2 H2 re-plan) | Versioned |
+| `fact_returns` | Fact | 1 returned line, linked to the original sale | – |
+| `fact_distributor_orders` | Fact | 1 distributor order line: ordered vs delivered qty, promised vs actual date | – |
+| `mart_sales_vs_target` | Mart | Monthly actual vs target, credited to the rep/region valid on the order date | – |
+| `mart_distributor_performance` | Mart | Fill rate, on-time delivery %, inactive distributors | – |
 
-  
-### G. ELT Architecture
-
-#### ELT Diagram & Taskflow
+### F. ELT Architecture
 
 ![VietDist three-layer data architecture](images/vietdist_architecture_v1.png)
 
@@ -159,20 +92,16 @@ Three-layer ELT on PostgreSQL (Docker): **Raw (Bronze) → Staging (Silver) → 
 | Step | Tool | What happens |
 |---|---|---|
 | **Extract** | Python, pandas | Read 10 CSV/XLSX files from `data/raw/` |
-| **Load** | Python → PostgreSQL | Write each file as-is to the `raw` schema with metadata columns (`_source_file`, `_loaded_at`, `_batch_id`); log every run in `raw.ingest_log` |
-| **Transform** | dbt | Build `staging` views (clean, type, test), then `dwh` tables (star schema, SCD2 snapshot for employees) and marts |
+| **Load** | Python → PostgreSQL | Load each file as-is into schema `raw` with metadata columns; log every run in `raw.ingest_log` |
+| **Transform** | dbt | `staging` views clean, type and test; `dwh` tables hold the star schema (SCD2 for employees) and marts |
 | **Serve** | Power BI | Import marts into 3 report pages |
-
-
-#### Data Flow Diagram
 
 ![VietDist data flow](images/vietdist_data_flow_v1.png)
 
-Table-level flow from the 10 source files to Power BI:
-- **Raw:** one table per source file, loaded as-is.
-- **Staging:** one model per source; fixes data-type issues (phone, tax_code as text), unions sales-target versions v1 + v2, splits promotion products.
-- **Warehouse:** 6 dims, 4 facts and 1 bridge. `dim_employee` is SCD2; facts carry data-quality flags (`is_post_resign_sale`, `is_off_territory`, `is_return_on_undelivered`).
-- **Marts:** one per Power BI page.
+- **Raw:** one table per source file, loaded as-is
+- **Staging:** one model per source; ids, phone and tax code kept as text, target versions v1 + v2 combined, promotion products split
+- **Warehouse:** dims and facts; `dim_employees` is SCD2; facts carry data-quality flags (`is_post_resign_sale`, `is_unassigned_customer`)
+- **Marts:** one per Power BI page
 
 ## II. Configuration
 
