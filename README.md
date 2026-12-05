@@ -103,412 +103,84 @@ Three-layer ELT on PostgreSQL (Docker): **Raw (Bronze) → Staging (Silver) → 
 - **Warehouse:** dims and facts; `dim_employees` is SCD2; facts carry data-quality flags (`is_post_resign_sale`, `is_unassigned_customer`)
 - **Marts:** one per Power BI page
 
-## II. Configuration
+## II. Setup
 
-This section covers required tools, repository structure, environment variables, PostgreSQL setup, and source file preparation.
+Needs Git, Docker Desktop (running) and Python 3.11–3.13.
 
-### Quick start
+1. **Clone the repo and start PostgreSQL** – Docker creates the database on `127.0.0.1:5433` with schemas `raw`, `staging`, `dwh`, `snapshots`.
+2. **Create a Python environment** and install the loaders and dbt.
+3. **Add the source files** – download `vietdist_sample_data.zip` from [Releases](https://github.com/NgocPhuongThaoLe/vietdist-sales-analytics-pipeline/releases) and extract the 10 files directly into `data/raw/`.
+4. **Load the data** – `reader.py` is a pre-check without the database and should end with `0 item(s) to check`; `run_all.py` loads all 10 sources into schema `raw`.
+5. **Connect dbt** – copy the profile template, load `.env` into the terminal, then `dbt debug` should end with `All checks passed!`.
 
-If you already have Git, Docker Desktop and Python installed (commands shown for Windows PowerShell; macOS/Linux in comments):
+**Windows (PowerShell)**
 
 ```powershell
-git clone https://github.com/NgocPhuongThaoLe/vietdist-sales-distribution-analytics.git
-cd vietdist-sales-distribution-analytics
-copy .env.example .env                       # macOS/Linux: cp .env.example .env
-docker compose up -d                         # starts PostgreSQL on 127.0.0.1:5433, creates schemas
+# 1. Clone and start PostgreSQL
+git clone https://github.com/NgocPhuongThaoLe/vietdist-sales-analytics-pipeline.git
+cd vietdist-sales-analytics-pipeline
+copy .env.example .env
+docker compose up -d
+
+# 2. Python environment
 python -m venv .venv
-.venv\Scripts\activate                       # macOS/Linux: source .venv/bin/activate
+.venv\Scripts\activate
 pip install -r requirements.txt
-# Put the 10 source files in data\raw\ (section E)
-python loaders\reader.py                     # pre-check, no database: should end with "0 item(s) to check"
-python loaders\run_all.py                    # loads all 10 sources into schema raw
-mkdir $HOME\.dbt -Force                      # macOS/Linux: mkdir -p ~/.dbt
-copy vietdist_dbt\profiles.example.yml $HOME\.dbt\profiles.yml   # macOS/Linux: cp vietdist_dbt/profiles.example.yml ~/.dbt/profiles.yml
-. .\scripts\load_env.ps1                     # macOS/Linux: source scripts/load_env.sh
+
+# 4. Load the data (after step 3)
+python loaders\reader.py
+python loaders\run_all.py
+
+# 5. Connect dbt
+mkdir $HOME\.dbt -Force
+copy vietdist_dbt\profiles.example.yml $HOME\.dbt\profiles.yml
+. .\scripts\load_env.ps1
 cd vietdist_dbt
-dbt debug                                    # should end with "All checks passed!"
+dbt debug
 ```
 
-Docker Desktop must be running before `docker compose up -d`. The sections below explain each step.
-
----
-
-### A. Prerequisites
-
-| Tool | Version (tested) | Used for |
-|---|---|---|
-| [Git](https://git-scm.com/) | 2.40+ | Cloning the repository |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) (incl. Docker Compose v2) | 4.x / Compose 2.20+ | Running PostgreSQL in a container |
-| [Python](https://www.python.org/downloads/) | 3.11 – 3.13 (tested on 3.13) | Python loaders + dbt Core |
-| [dbt Core](https://docs.getdbt.com/docs/core/installation-overview) + `dbt-postgres` | dbt Core 1.11+ (below 2.0), `dbt-postgres` 1.11+ | Transformations (staging → warehouse), tests, snapshot, docs |
-| [Power BI Desktop](https://powerbi.microsoft.com/desktop/) | Latest | Report layer (Windows only) |
-| A SQL client (optional) – DBeaver, pgAdmin or `psql` | Any | Inspecting the database |
-
-**Hardware:** ~2 GB free RAM for Docker and ~1 GB free disk space (raw data is ~25 MB; the database with all three layers is a few hundred MB).
-
-Check that everything is installed:
+**macOS / Linux**
 
 ```bash
-git --version
-docker --version
-docker compose version
-python --version        # should print 3.11.x – 3.13.x
-```
+# 1. Clone and start PostgreSQL
+git clone https://github.com/NgocPhuongThaoLe/vietdist-sales-analytics-pipeline.git
+cd vietdist-sales-analytics-pipeline
+cp .env.example .env
+docker compose up -d
 
-> Docker only runs PostgreSQL. The Python loaders and dbt run on your machine, so your local Python version matters. All versions are pinned in `requirements.txt`.
-
-Clone the repository, then create a virtual environment and install dependencies:
-
-```bash
-git clone https://github.com/NgocPhuongThaoLe/vietdist-sales-distribution-analytics.git
-cd vietdist-sales-distribution-analytics
-
+# 2. Python environment
 python -m venv .venv
-.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+source .venv/bin/activate
 pip install -r requirements.txt
-dbt --version                   # should show core 1.11+ and the postgres plugin
+
+# 4. Load the data (after step 3)
+python loaders/reader.py
+python loaders/run_all.py
+
+# 5. Connect dbt
+mkdir -p ~/.dbt
+cp vietdist_dbt/profiles.example.yml ~/.dbt/profiles.yml
+source scripts/load_env.sh
+cd vietdist_dbt
+dbt debug
 ```
 
-All commands in this README run from the project root (`vietdist-sales-distribution-analytics/`) unless stated otherwise. dbt commands run from `vietdist_dbt/`.
+Each step explained, plus troubleshooting: [`docs/setup.md`](docs/setup.md).
 
----
-
-### B. Repository Structure
-
-Items marked `(planned)` do not exist yet.
+## Repository Structure
 
 ```text
-vietdist-sales-distribution-analytics/
-├── data/
-│   └── raw/                        # Source files go here (git-ignored, see section E)
-│       ├── .gitkeep                # Keeps the empty folder in Git
-│       ├── SRC01_sales_transactions.csv
-│       ├── ...
-│       └── SRC10_promotion_program.xlsx
-│
-├── docker/
-│   └── postgres/
-│       └── init_db.sql             # Schemas raw, staging, dwh, snapshots + raw.ingest_log (single definition)
-│
-├── loaders/                        # Layer 1 – Extract & Load (Python)
-│   ├── config.py                   # Reads .env; SOURCES registry: file → sheet(s) → raw table
-│   ├── reader.py                   # Reads CSV/XLSX as text; `python loaders/reader.py` = pre-check without DB
-│   ├── loader.py                   # Hash check, metadata columns, TRUNCATE + COPY, raw.ingest_log
-│   └── run_all.py                  # Entry point: loads all sources (--only, --force)
-│
-├── vietdist_dbt/                   # Layers 2 & 3 – Transform (dbt Core)
-│   ├── dbt_project.yml
-│   ├── profiles.example.yml        # Template: copy to ~/.dbt/profiles.yml (no secrets, reads env vars)
-│   ├── packages.yml                # dbt_utils (package-lock.yml pins the resolved version)
-│   ├── models/
-│   │   ├── staging/                # _sources.yml (11 raw tables), _stg_models.yml (docs + tests), stg_*.sql (13 models: 6 masters, 5 facts, 2 targets)
-│   │   └── dwh/
-│   │       ├── dims/               # 6 dimensions
-│   │       ├── facts/              # 4 facts
-│   │       ├── bridges/            # bridge_promotion_product
-│   │       └── marts/              # 3 marts for Power BI
-│   ├── snapshots/                  # (planned) dim_employee SCD Type 2
-│   ├── tests/
-│   │   ├── generic/                # row_count_equals.sql (reusable generic test)
-│   │   └── staging/                # Singular tests (assert_*, warn_*)
-│   └── macros/
-│       ├── clean_text.sql          # Fake nulls -> NULL, trim, Unicode NFC
-│       ├── clean_code.sql          # clean_text + upper-case for ids and codes
-│       └── generate_schema_name.sql   # Uses schema names exactly as configured
-│
-├── notebooks/
-│   ├── 00_source_exploration.ipynb # Profiling before modelling (outputs feed docs/data_issues.md)
-│   └── 01_source_columns.ipynb     # Column names and inferred types (section I.B)
-│
-├── sql/
-│   ├── profiling/                  # SQL checks behind docs/data_issues.md (one script per finding)
-│   └── silver/                     # Superseded plain-SQL baseline (kept for comparison, do not run): README.md, stg_sales_transactions.sql, tests/, run_tests.sh / .ps1
-│
-├── scripts/
-│   ├── load_env.sh                 # Loads .env into the shell (macOS/Linux)
-│   └── load_env.ps1                # Loads .env into the shell (Windows PowerShell)
-│
-├── power_bi/                       # (planned) vietdist_report.pbix, 3 report pages from schema dwh
-│
-├── docs/
-│   ├── data_issues.md              # Known data issues: count, evidence, Silver handling, dbt tests, coverage
-│   ├── pain_points.md              # Problems of plain-SQL Silver, and what dbt changed
-│   ├── data_dictionary.md          # (planned)
-│   └── assumptions_log.md          # Business rules chosen where the data allows more than one reading
-│
-├── images/                         # Architecture and data flow diagrams used in this README
-│
-├── docker-compose.yml              # PostgreSQL service
-├── requirements.txt                # Python + dbt dependencies (direct, pinned)
-├── .env.example                    # Template for environment variables
-├── .gitignore
-└── README.md
+vietdist-sales-analytics-pipeline/
+├── data/raw/          # Source files (git-ignored)
+├── docker/            # PostgreSQL init script: schemas, ingest log
+├── loaders/           # Python Extract & Load      → Bronze
+├── vietdist_dbt/      # dbt models and tests        → Silver (staging), Gold (dwh, planned)
+├── sql/profiling/     # SQL checks behind the data issues
+├── notebooks/         # Source exploration
+└── docs/              # Setup guide, data sources, data issues, assumptions, changelog
 ```
 
-| Folder | Layer in the architecture |
-|---|---|
-| `data/raw/` | Source files |
-| `loaders/` | Python loaders → **Layer 1 Raw (Bronze)** |
-| `vietdist_dbt/models/staging/` | **Layer 2 Staging (Silver)** |
-| `vietdist_dbt/models/dwh/` + `vietdist_dbt/snapshots/` | **Layer 3 Warehouse (Gold)** |
-| `power_bi/` | Power BI reports |
-
----
-
-### C. Environment Variables
-
-All connection details live in one `.env` file in the project root. It is read by **Docker Compose** (to create the database), the **Python loaders** (via `python-dotenv`) and **dbt** (via `env_var()` in `~/.dbt/profiles.yml`). The real `.env` is listed in `.gitignore` and must never be committed.
-
-**1. Create your `.env` from the template:**
-
-```bash
-copy .env.example .env        # Windows
-cp .env.example .env          # macOS / Linux
-```
-
-**2. Edit the values if needed (`.env.example`):**
-
-```dotenv
-# ---------- PostgreSQL (Docker) ----------
-POSTGRES_HOST=127.0.0.1
-POSTGRES_PORT=5433
-POSTGRES_DB=vietdist
-POSTGRES_USER=vietdist_admin
-POSTGRES_PASSWORD=change_me_please
-
-# Optional: a full SQLAlchemy URL overrides the POSTGRES_* values for the loaders (CI / Airflow)
-# DATABASE_URL=postgresql+psycopg2://vietdist_admin:change_me_please@127.0.0.1:5433/vietdist
-
-# ---------- Loaders ----------
-RAW_DATA_DIR=data/raw
-
-# ---------- dbt ----------
-DBT_TARGET=dev
-DBT_THREADS=4
-```
-
-> Keep comments on their own line. Docker Compose, `python-dotenv` and the shell scripts handle `VALUE  # comment` differently. Avoid spaces, quotes, `#` and `$` in values.
-
-| Variable | Description | Default |
-|---|---|---|
-| `POSTGRES_HOST` | Database host. Use `127.0.0.1` rather than `localhost`: on Windows, `localhost` can resolve to IPv6 (`::1`) and reach a locally installed Postgres instead of the Docker container | `127.0.0.1` |
-| `POSTGRES_PORT` | Host port mapped to the container (`docker-compose.yml` reads it). `5433` avoids a clash with a locally installed Postgres on `5432` (check with `Get-Service *postgres*` on Windows) | `5433` |
-| `POSTGRES_DB` | Database name | `vietdist` |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Admin user created when the container starts **for the first time** | – |
-| `DATABASE_URL` | Optional. Full SQLAlchemy URL; if set, the loaders use it instead of the `POSTGRES_*` values | not set |
-| `RAW_DATA_DIR` | Folder the loaders read source files from, relative to the project root | `data/raw` |
-| `DBT_TARGET` | dbt target (output) to use | `dev` |
-| `DBT_THREADS` | Number of models dbt builds in parallel | `4` |
-
-**3. dbt reads the same variables through `~/.dbt/profiles.yml`.**
-
-The repository ships a template, `vietdist_dbt/profiles.example.yml`. Copy it to your dbt home folder once:
-
-```powershell
-mkdir $HOME\.dbt -Force
-copy vietdist_dbt\profiles.example.yml $HOME\.dbt\profiles.yml       # Windows
-```
-
-```bash
-mkdir -p ~/.dbt && cp vietdist_dbt/profiles.example.yml ~/.dbt/profiles.yml   # macOS / Linux
-```
-
-`vietdist_dbt/profiles.example.yml`:
-
-```yaml
-vietdist_dbt:
-  target: "{{ env_var('DBT_TARGET', 'dev') }}"
-  outputs:
-    dev:
-      type: postgres
-      host: "{{ env_var('POSTGRES_HOST', '127.0.0.1') }}"
-      port: "{{ env_var('POSTGRES_PORT', '5433') | as_number }}"
-      dbname: "{{ env_var('POSTGRES_DB', 'vietdist') }}"
-      user: "{{ env_var('POSTGRES_USER') }}"
-      password: "{{ env_var('POSTGRES_PASSWORD') }}"
-      schema: staging            # default schema; dwh models override it in dbt_project.yml
-      threads: "{{ env_var('DBT_THREADS', '4') | as_number }}"
-```
-
-The top-level key (`vietdist_dbt`) must match `profile: 'vietdist_dbt'` in `dbt_project.yml`.
-
-> dbt looks for `profiles.yml` in the current folder **before** `~/.dbt/`. Do not keep a second `profiles.yml` inside `vietdist_dbt/`, or dbt will silently use that one instead. `dbt debug` prints which file it is using (`Using profiles.yml file at ...`).
-
-The default schema is `staging`. Models in `models/dwh/` set `+schema: dwh` in `dbt_project.yml`:
-
-```yaml
-models:
-  vietdist_dbt:
-    staging:
-      +schema: staging
-      +materialized: view
-    dwh:
-      +schema: dwh
-      +materialized: table
-```
-
-Without `macros/generate_schema_name.sql`, dbt would join the default and custom schema names and create `staging_staging` and `staging_dwh`. The macro makes dbt use `staging` and `dwh` exactly:
-
-```sql
-{% macro generate_schema_name(custom_schema_name, node) -%}
-    {%- if custom_schema_name is none -%}
-        {{ target.schema }}
-    {%- else -%}
-        {{ custom_schema_name | trim }}
-    {%- endif -%}
-{%- endmacro %}
-```
-
-**4. Load `.env` into your shell before running dbt.** dbt does not read `.env` files by itself. Run this once per new terminal, **from the project root**:
-
-```bash
-. .\scripts\load_env.ps1            # Windows PowerShell
-source scripts/load_env.sh          # macOS / Linux
-```
-
-Both scripts skip comment lines, set every `NAME=value` from `.env` for the current terminal only, and stop with a message if `.env` is missing.
-
-The Python loaders do not need this step; they read `.env` directly with `python-dotenv`.
-
----
-
-### D. PostgreSQL Setup
-
-PostgreSQL runs in Docker, so there is nothing to install on your machine. On first start the container runs `docker/postgres/init_db.sql`, which creates the schemas and the ingest log.
-
-**1. `docker-compose.yml`:**
-
-```yaml
-services:
-  postgres:
-    image: postgres:16
-    container_name: vietdist_postgres
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-      - ./docker/postgres/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
-volumes:
-  pg_data:
-```
-
-Docker Compose fills in `${...}` from the `.env` file in the project root automatically (`5433` if `POSTGRES_PORT` is not set). Inside the container Postgres always listens on `5432`; `POSTGRES_PORT` only changes the port on your machine.
-
-**2. `docker/postgres/init_db.sql`** creates the schemas `raw`, `staging`, `dwh` and `snapshots`, and the table `raw.ingest_log` (columns in section III.A, *Ingestion Log*). It is the only place these are defined. Every statement uses `IF NOT EXISTS`, and the loader runs the same file before each load, so an existing database picks up changes without a reset.
-
-A read-only role for Power BI is planned for the Gold layer.
-
-**3. Start the database and check it is healthy:**
-
-```bash
-docker compose up -d
-docker compose ps                          # STATUS should show "healthy"; PORTS shows <POSTGRES_PORT>->5432
-docker compose exec postgres psql -U vietdist_admin -d vietdist -c "\dn"
-```
-
-Expected schemas: `raw`, `staging`, `dwh`, `snapshots`, `public`.
-
-**4. Check that dbt can connect:**
-
-```bash
-. .\scripts\load_env.ps1                   # macOS/Linux: source scripts/load_env.sh
-cd vietdist_dbt
-dbt debug                                  # should end with "All checks passed!"
-```
-
-**5. Connection details (SQL client / Power BI):**
-
-| Setting | Value |
-|---|---|
-| Host | `127.0.0.1` |
-| Port | value of `POSTGRES_PORT` (default `5433`) |
-| Database | `vietdist` |
-| User | `vietdist_admin` (full access) |
-
-In DBeaver, create the connection via **Database → New Database Connection → PostgreSQL** (not via *Edit Driver*, which changes the driver for every connection).
-
-**Useful commands:**
-
-| Command | What it does |
-|---|---|
-| `docker compose up -d` | Starts the database |
-| `docker compose stop` | Stops the container, keeps the data |
-| `docker compose down` | Removes the container, keeps the data (volume `pg_data`) |
-| `docker compose down -v` | Removes the container **and all data** – `init_db.sql` runs again on next `up` |
-| `docker compose logs -f postgres` | Follows the database log |
-
-> Docker runs `init_db.sql` only when the volume is empty. The loader also runs it before every load, so new schemas or tables added there appear on the next `python loaders/run_all.py`. Changing an existing column still needs `docker compose down -v` and `docker compose up -d` (this deletes all data).
-
-**Troubleshooting:**
-
-| Error | Cause | Fix |
-|---|---|---|
-| `failed to connect to the docker API ... dockerDesktopLinuxEngine` | Docker Desktop is not running | Start Docker Desktop and wait for "Engine running" |
-| `Could not find profile named 'vietdist_dbt'` | No `profiles.yml` in `~/.dbt/` (or the top-level key is misspelled) | Copy `profiles.example.yml` as in section C.3 |
-| `Connection refused` | Container not running, or port in `.env` ≠ port in use | `docker compose ps`; use the host port shown under PORTS |
-| `password authentication failed` | Another Postgres on the same port, or the password in `.env` changed after the first start | Use `127.0.0.1` and a free port (e.g. `5433`); reset with `docker compose exec postgres psql -U vietdist_admin -d vietdist -c "ALTER USER vietdist_admin PASSWORD '<new>';"` or `docker compose down -v` |
-| `env_var ... is not set` in dbt | `.env` not loaded in this terminal | Run `. .\scripts\load_env.ps1` from the project root |
-
----
-
-### E. Source Access and File Formats
-
-**1. Access**
-
-The source data is a synthetic dataset for a fictional Vietnamese FMCG distributor (VietDist), covering calendar year 2024. It contains 10 files (~25 MB) delivered as one zip archive. The raw files are **not committed** to Git (`data/raw/*` is in `.gitignore`, except `.gitkeep`).
-
-To get the data:
-1. Download `vietdist_sample_data.zip` from the [GitHub Releases](https://github.com/NgocPhuongThaoLe/vietdist-sales-distribution-analytics/releases) page.
-2. Extract it so the files sit directly in `data/raw/` (no sub-folder).
-3. Do not rename the files – the loaders match them by name.
-
-**2. Source files**
-
-| ID | File | Format | Sheet(s) loaded | Rows | Raw table |
-|---|---|---|---|---|---|
-| SRC01 | `SRC01_sales_transactions.csv` | CSV | – | 119,101 lines (50,000 orders) | `raw.src01_sales_transactions` |
-| SRC02 | `SRC02_sales_target_plan.xlsx` | XLSX | `Plan_v1_Original`, `Plan_v2_Adjustment_H2` (skip `Summary`) | 1,332 + 618 | `raw.src02_sales_target` |
-| SRC03 | `SRC03_customer_master.csv` | CSV | – | 2,000 | `raw.src03_customer_master` |
-| SRC04 | `SRC04_product_master.xlsx` | XLSX | `Products` (skip `Category_Summary`) | 100 | `raw.src04_product_master` |
-| SRC05 | `SRC05_distributor_orders.xlsx` | XLSX | `Orders` | 35,945 lines (8,000 orders) | `raw.src05_distributor_orders` |
-| SRC06 | `SRC06_distributor_master.csv` | CSV | – | 138 | `raw.src06_distributor_master` |
-| SRC07 | `SRC07_employee_master.xlsx` | XLSX | `Employee_v1_StartYear`, `Employee_v2_Adjustment`, `Change_Log` | 114 + 114 + 13 | `raw.src07_employee_master`, `raw.src07_employee_change_log` |
-| SRC08 | `SRC08_territory_mapping.xlsx` | XLSX | `Sheet1` | 1,843 | `raw.src08_territory_mapping` |
-| SRC09 | `SRC09_return_transactions.csv` | CSV | – | 3,665 | `raw.src09_return_transactions` |
-| SRC10 | `SRC10_promotion_program.xlsx` | XLSX | `Sheet1` | 40 | `raw.src10_promotion_program` |
-
-**3. Format rules the loaders follow**
-
-| Rule | Detail |
-|---|---|
-| Encoding | CSV files are read as **UTF-8** (Vietnamese diacritics). Text is normalised to Unicode **NFC** in staging. |
-| Delimiter | CSV uses comma `,`; first row is the header. |
-| Excel | Only `.xlsx` is supported (read with `openpyxl`). Summary sheets (`Summary`, `Category_Summary`) are skipped. |
-| Versioned sheets | SRC02 and SRC07 have `v1` / `v2` sheets. Both are loaded into the same raw table with a `_sheet_name` column; staging decides which version is used. |
-| Data types in Raw | **Every source column is loaded as `TEXT`** – nothing is cast in Layer 1. This keeps values such as `phone` and `tax_code` exactly as delivered; casting and cleaning happen in dbt staging. |
-| Empty cells | Stored as `NULL`. Text such as `NA` or `null` stays text. |
-| Dates | Single format in the source (`YYYY-MM-DD`, checked by `sql/profiling/data_period.sql`); parsed in staging. |
-| Currency | Amounts are in **VND**. Some SRC01 amounts are written as `908000.0` in the file and stay that way in raw. |
-| Column names | Kept as in the source (already English `snake_case`); only surrounding spaces are trimmed. |
-
-**4. Metadata columns added to every raw table**
-
-See section III.A, *Raw Data Ingestion and Metadata*.
-
-**5. Known data issues**
-
-The source data contains deliberate quality issues (lost leading zeros, unmapped customers, pipe-delimited lists, derived columns). How each one is detected and fixed is documented in [`docs/data_issues.md`](docs/data_issues.md).
+Full tree with every file: [`docs/setup.md`](docs/setup.md#2-repository-structure).
 
 ## III. Development
 
