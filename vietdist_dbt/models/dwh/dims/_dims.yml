@@ -60,3 +60,64 @@ models:
         description: List price per unit in VND (stg_products.unit_price); NULL for the unknown member.
       - name: cost_price
         description: Cost price per unit in VND, used for margin in fact_sales; NULL for the unknown member.
+
+  - name: dim_customers
+    description: >
+      Customer dimension, Type 1. One row per customer from stg_customers
+      plus one unknown member (customer_sk = '-1'): 2,000 + 1 = 2,001 rows.
+      Territory comes from stg_territory_mapping v1 (as of 2024-01-01,
+      reference only - revenue uses the selling rep's SCD2 region, DQ09/DQ11).
+      157 customers have no mapping; all are Inactive (DQ10) and get
+      territory 'Unmapped'. address, phone and tax_code are left out
+      (not needed for reporting; data minimisation).
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 2001
+      - row_count_equals:
+          arguments:
+            expected: 157
+          config:
+            where: "territory_id = 'Unmapped'"
+            severity: warn
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(territory_id = 'Unmapped') = (status = 'Inactive')"
+          config:
+            where: "customer_sk <> '-1'"
+            severity: warn
+    columns:
+      - name: customer_sk
+        description: Surrogate key, md5 of customer_id; '-1' = unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: Natural key from the source (e.g. CUS00001); 'UNKNOWN' for the unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_type_en
+        description: English label of customer_type, from seed label_translations.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Grocery Store', 'Supermarket', 'Convenience Store', 'Restaurant', 'Canteen', 'Online Seller', 'Unknown']
+      - name: region_en
+        description: English label of region, from seed label_translations.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['North', 'Central', 'South', 'Unknown']
+      - name: territory_id
+        description: Territory code from the v1 mapping; 'Unmapped' for the 157 customers without one (DQ10).
+        data_tests:
+          - not_null
+      - name: mapped_employee_id
+        description: Natural key of the rep the customer is mapped to (v1); NULL when unmapped. Not used to credit revenue.
+      - name: is_mapped
+        description: True when the customer has a row in the territory mapping.
+        data_tests:
+          - not_null
