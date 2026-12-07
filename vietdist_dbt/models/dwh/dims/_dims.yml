@@ -175,3 +175,82 @@ models:
           - not_null:
               config:
                 where: "distributor_sk <> '-1'"
+
+  - name: dim_employees
+    description: >
+      Employee dimension, SCD Type 2 (A-G01, A-G05). One row per employee per
+      period in which region, team and status stay the same, plus one unknown
+      member (employee_sk = '-1'). 114 initial + 5 region transfers (DQ11) +
+      8 closing 'Resigned' rows = 127, + 1 unknown = 128 rows
+      (gold_decisions_check.sql query 7). Facts join on employee_id and
+      order_date between valid_from and valid_to.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 128
+      - row_count_equals:
+          arguments:
+            expected: 5
+          config:
+            where: "change_type_en = 'Region transfer'"
+      - row_count_equals:
+          arguments:
+            expected: 8
+          config:
+            where: "change_type_en = 'Resigned'"
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['employee_id', 'valid_from']
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "valid_to >= valid_from"
+    columns:
+      - name: employee_sk
+        description: Surrogate key, md5 of employee_id + valid_from (A-G03); '-1' = unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: employee_id
+        description: Natural key (e.g. EMP1001); repeats once per period, so it is NOT unique here.
+        data_tests:
+          - not_null
+      - name: region
+        description: Region in this period, Vietnamese value as delivered.
+      - name: region_en
+        description: English label of region, from seed label_translations.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['North', 'Central', 'South', 'Unknown']
+      - name: team
+        description: Sales team in this period.
+      - name: status
+        description: Active, or Resigned on the closing row from resign_date + 1 (A-G05).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Active', 'Resigned', 'Unknown']
+      - name: change_type
+        description: Change that opened this period ('Chuyển vùng' or 'Nghỉ việc'); NULL on the initial period.
+      - name: change_type_en
+        description: English label of change_type, from seed label_translations; NULL on the initial period.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Region transfer', 'Resigned']
+      - name: resign_date
+        description: True end of employment (A-DQ08), on every row of the 8 resigned employees.
+      - name: valid_from
+        description: First day of the period (inclusive).
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: Last day of the period (inclusive); 9999-12-31 = still open (DQ19).
+        data_tests:
+          - not_null
+      - name: is_current
+        description: True on the open period (valid_to = 9999-12-31); exactly one per employee.
+        data_tests:
+          - not_null
