@@ -41,11 +41,11 @@ unknown_member as (
         'Unknown'   as category_en,
         'Unknown'   as sub_category,
         'Unknown'   as unit,
-        null        as list_price,
-        null        as cost_price,
-        null        as weight_gram,
+        null::numeric(18,2) as list_price,
+        null::numeric(18,2) as cost_price,
+        null::integer       as weight_gram,
         'Unknown'   as status,
-        null        as launch_date
+        null::date          as launch_date
 
 )
 
