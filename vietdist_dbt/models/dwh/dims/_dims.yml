@@ -121,3 +121,57 @@ models:
         description: True when the customer has a row in the territory mapping.
         data_tests:
           - not_null
+
+
+  - name: dim_distributors
+    description: >
+      Distributor dimension, Type 1 (A-G02). One row per distributor from
+      stg_distributors plus one unknown member (distributor_sk = '-1'):
+      138 + 1 = 139 rows. is_inactive = status 'Inactive' (A-BR3-01, 13 rows).
+      supervisor_employee_id is a natural key because dim_employees is SCD2.
+      Contact columns (contact_person, phone, email, tax_code) are left out.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 139
+      - row_count_equals:
+          arguments:
+            expected: 13
+          config:
+            where: "is_inactive"
+            severity: warn
+    columns:
+      - name: distributor_sk
+        description: Surrogate key, md5 of distributor_id; '-1' = unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: distributor_id
+        description: Natural key from the source (e.g. DIST0001); 'UNKNOWN' for the unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: tier_en
+        description: English label of tier, from seed label_translations.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Tier 1 Distributor', 'Tier 2 Agent', 'Retail Outlet', 'Unknown']
+      - name: region_en
+        description: English label of region, from seed label_translations.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['North', 'Central', 'South', 'Unknown']
+      - name: is_inactive
+        description: True when status = 'Inactive' (A-BR3-01); false for the unknown member.
+        data_tests:
+          - not_null
+      - name: supervisor_employee_id
+        description: Natural key of the assigned sales supervisor (DQ06); NULL only for the unknown member.
+        data_tests:
+          - not_null:
+              config:
+                where: "distributor_sk <> '-1'"
