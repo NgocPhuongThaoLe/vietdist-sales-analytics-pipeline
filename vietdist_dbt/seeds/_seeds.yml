@@ -15,7 +15,7 @@ seeds:
           - not_null
           - accepted_values:
               arguments:
-                values: ['region', 'customer_type', 'product_category', 'distributor_tier']
+                values: ['region', 'customer_type', 'product_category', 'distributor_tier','change_type']
       - name: value_en
         data_tests:
           - not_null
