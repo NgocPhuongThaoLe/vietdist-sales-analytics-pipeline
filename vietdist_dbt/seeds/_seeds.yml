@@ -1,0 +1,21 @@
+version: 2
+
+seeds:
+  - name: label_translations
+    description: >
+      Vietnamese → English labels for categorical values (A-G04).
+      One row per domain + Vietnamese value.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['domain', 'value_vi']
+    columns:
+      - name: domain
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['region', 'customer_type', 'product_category', 'distributor_tier']
+      - name: value_en
+        data_tests:
+          - not_null

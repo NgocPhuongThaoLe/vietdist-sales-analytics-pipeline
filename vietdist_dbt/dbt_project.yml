@@ -28,3 +28,11 @@ models:
 vars: 
   dim_date_start: '2024-01-01'
   dim_date_end: '2025-01-02'
+
+seeds:
+  vietdist_dbt:          
+    +schema: seeds
+    +column_types:
+      domain: text
+      value_vi: text
+      value_en: text

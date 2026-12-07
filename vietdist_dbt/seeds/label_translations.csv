@@ -1,0 +1,17 @@
+domain,value_vi,value_en
+region,Miền Bắc,North
+region,Miền Trung,Central
+region,Miền Nam,South
+customer_type,Tạp hóa,Grocery Store
+customer_type,Siêu thị,Supermarket
+customer_type,Cửa hàng tiện lợi,Convenience Store
+customer_type,Nhà hàng,Restaurant
+customer_type,Canteen,Canteen
+customer_type,Online Seller,Online Seller
+product_category,Thực phẩm,Food
+product_category,Thức uống,Beverages
+product_category,Gia dụng,Household
+product_category,Chăm sóc cá nhân,Personal Care
+distributor_tier,Nhà phân phối cấp 1,Tier 1 Distributor
+distributor_tier,Đại lý cấp 2,Tier 2 Agent
+distributor_tier,Điểm bán lẻ,Retail Outlet
