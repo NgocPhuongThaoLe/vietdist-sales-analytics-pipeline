@@ -24,3 +24,7 @@ models:
     dwh:
       +schema: dwh
       +materialized: table
+
+vars: 
+  dim_date_start: '2024-01-01'
+  dim_date_end: '2025-01-02'

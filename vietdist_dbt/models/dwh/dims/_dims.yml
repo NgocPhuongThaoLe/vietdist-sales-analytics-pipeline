@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: >
+      Calendar dimension, one row per day from var dim_date_start to
+      dim_date_end (2024-01-01 → 2025-01-02, DQ19). No unknown member.
+      9999-12-31 (SCD2 open end) is never a key.
+    columns:
+      - name: date_key
+        description: Integer key YYYYMMDD.
+        tests:
+          - unique
+          - not_null
+      - name: date_day
+        tests:
+          - unique
+          - not_null
+      - name: day_of_week
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7]
+              quote: false
