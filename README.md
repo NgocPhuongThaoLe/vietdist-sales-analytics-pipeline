@@ -229,6 +229,21 @@ Build commands, cleaning steps, target versioning and validation: [`docs/silver_
 ### C. Incremental Load and Rerun Tests
 
 ### D. SCD Type 2 Validation
+`dim_employees` is SCD Type 2, built in a model from SRC07 v1/v2 and the Change_Log ([A-G01](docs/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)). A resigned employee's active row ends at `resign_date` and a closing `Resigned` row starts the next day ([A-G05](docs/assumptions_log.md#a-g05--closing-resigned-row-in-dim_employees)). `dbt build -s dim_employees` runs 23 tests (2026-12-07): **23 pass, 0 warn, 0 error**. The key ones:
+
+| Check | Expected | Actual | dbt test |
+|---|---|---|---|
+| Rows (114 initial + 5 transfers + 8 `Resigned` + 1 unknown) | 128 | 128 | `row_count_equals_dim_employees_128` |
+| Region transfer rows (DQ11) / `Resigned` rows (A-G05) | 5 / 8 | 5 / 8 | `row_count_equals_dim_employees_5`, `row_count_equals_dim_employees_8` |
+| Overlapping periods per employee | 0 | 0 | `assert_dim_employees_no_overlap` |
+| Gaps between periods, or a last period that is not open (9999-12-31) | 0 | 0 | `assert_dim_employees_no_gaps` |
+| Employees without exactly one `is_current` row | 0 | 0 | `assert_dim_employees_one_current` |
+| Transferred reps whose region on 2024-06-30 equals 2024-07-01, or whose 1 Jul region ≠ Change_Log `new_region` | 0 | 0 | `assert_dim_employees_transfer_region_changes` |
+| Sales lines (of 119,101) matching 0 or more than 1 employee row on `order_date` | 0 | 0 | `assert_dim_employees_sales_match_one_period` |
+| Sales lines where "on a `Resigned` row" ≠ `is_post_resign_sale` (547 flagged, A-DQ08) | 0 | 0 | `assert_dim_employees_sales_match_one_period` |
+| DQ11: transfers' lines from 2024-07-01 / net VND / lines on another region | 2,272 / 2,921,796,400 / 0 | 2,272 / 2,921,796,400 / 0 | `assert_dim_employees_dq11_transfer_sales` |
+
+Example: EMP1004 is in Miền Bắc from 2024-01-01 to 2024-06-30 and in Miền Trung from 2024-07-01. EMP1054 resigned on 2024-05-24, so the `Resigned` row starts on 2024-05-25 and the employee's 2024-05-25+ sales join to it.
 
 ### E. Sales Target Version Validation
 

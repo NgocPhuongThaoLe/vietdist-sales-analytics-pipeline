@@ -1,6 +1,7 @@
 # Changelog
 | Date | Version | Changes |
 | --- | --- | --- |
+| 2026-12-07 | 0.3.3 | Gold Step 2: SCD2 `dim_employees` (127 rows + unknown, A-G01, A-G05); seed `label_translations` + `change_type` labels; 6 singular SCD2 tests: 23 pass. README IV.D filled. |
 | 2026-12-07 | 0.3.2 | Gold Step 1: static dims dim_date, dim_products, dim_customers, dim_distributors; seed label_translations : PASS=48. |
 | 2026-12-05 | 0.3.1 |  - README split: detail moved into `docs/` files.<br>- Gold layer planned: 5 steps from dims to marts (v0.3.2–v0.4.0).<br>- Ran `sql/profiling/gold_decisions_check.sql` (8 queries) as evidence for the decisions.<br>- Business decisions for Gold in `assumptions_log.md`.|
 | 2026-11-28 | 0.3.0 | - Phase 2 done: `stg_sales_targets`, `stg_sales_targets_versioned` (is_latest, valid_from/to).<br>- A-DQ09, A-DQ18 decided; A-T01 added.<br>- `dbt build`: 13 models, 185 tests (182 pass, 3 warn).<br>- Test coverage table in `data_issues.md`; README III.C, IV.A, IV.E filled. |
