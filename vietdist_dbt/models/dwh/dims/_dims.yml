@@ -6,18 +6,57 @@ models:
       Calendar dimension, one row per day from var dim_date_start to
       dim_date_end (2024-01-01 → 2025-01-02, DQ19). No unknown member.
       9999-12-31 (SCD2 open end) is never a key.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 368
     columns:
       - name: date_key
         description: Integer key YYYYMMDD.
-        tests:
+        data_tests:
           - unique
           - not_null
       - name: date_day
-        tests:
+        data_tests:
           - unique
           - not_null
       - name: day_of_week
-        tests:
+        data_tests:
           - accepted_values:
-              values: [1, 2, 3, 4, 5, 6, 7]
-              quote: false
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+                quote: false
+
+  - name: dim_products
+    description: >
+      Product dimension, Type 1 (rebuilt from stg_products on every run,
+      no history). One row per product plus one unknown member
+      (product_sk = '-1'): 100 + 1 = 101 rows.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 101
+    columns:
+      - name: product_sk
+        description: Surrogate key, md5 of product_id; '-1' = unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: product_id
+        description: Natural key from the source (e.g. PRD0001); 'UNKNOWN' for the unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: category
+        description: Product category, Vietnamese value as in the source.
+      - name: category_en
+        description: English label of category (A-G04); NULL would mean an unmapped new category.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Food', 'Beverages', 'Household', 'Personal Care', 'Unknown']
+      - name: list_price
+        description: List price per unit in VND (stg_products.unit_price); NULL for the unknown member.
+      - name: cost_price
+        description: Cost price per unit in VND, used for margin in fact_sales; NULL for the unknown member.
