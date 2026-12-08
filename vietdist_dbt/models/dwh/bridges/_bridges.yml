@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: bridge_promotion_product
+    description: >
+      Bridge between promotions and products, one row per promotion x product:
+      145 rows = stg_promotion_products (DQ17). promotion_id is a natural key
+      (no dim_promotions yet); promotion attributes are copied from
+      stg_promotions.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 145
+      - row_count_equals:
+          name: bridge_promotion_product_no_unknown_product
+          arguments:
+            expected: 0
+          config:
+            where: "product_sk = '-1'"
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['promotion_id', 'product_id']
+    columns:
+      - name: promotion_product_sk
+        description: Surrogate key, md5 of promotion_id + product_id.
+        data_tests:
+          - unique
+          - not_null
+      - name: promotion_id
+        description: Natural key of the promotion (e.g. PROMO001).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_promotions')
+                field: promotion_id
+      - name: product_sk
+        description: FK to dim_products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
