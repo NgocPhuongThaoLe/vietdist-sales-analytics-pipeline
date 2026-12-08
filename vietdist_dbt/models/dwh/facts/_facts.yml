@@ -1,0 +1,343 @@
+version: 2
+
+models:
+  - name: fact_sales
+    description: >
+      Sales fact, one row per order line (order_id + product_id, DQ01):
+      119,101 rows = stg_sales_transactions. employee_sk is the dim_employees
+      SCD2 row valid on order_date (A-G05), so revenue lands on the rep's
+      region at the time of the sale (DQ11). Margin = net_amount -
+      quantity * cost_price. Territory flags follow A-DQ09. Amounts reconcile
+      to raw in tests/dwh/assert_gold_facts_reconcile.sql.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 119101
+      # no line may fall back to an unknown member
+      - row_count_equals:
+          name: fact_sales_no_unknown_fks
+          arguments:
+            expected: 0
+          config:
+            where: "customer_sk = '-1' or product_sk = '-1' or employee_sk = '-1'"
+      - row_count_equals:
+          name: fact_sales_post_resign_sale_547
+          arguments:
+            expected: 547
+          config:
+            where: "is_post_resign_sale"
+            severity: warn
+      - row_count_equals:
+          name: fact_sales_unassigned_customer_4739
+          arguments:
+            expected: 4739
+          config:
+            where: "is_unassigned_customer"
+            severity: warn
+      - row_count_equals:
+          name: fact_sales_off_territory_0
+          arguments:
+            expected: 0
+          config:
+            where: "is_off_territory"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "margin_amount = net_amount - cost_amount"
+    columns:
+      - name: sales_line_sk
+        description: Surrogate key, md5 of order_id + product_id.
+        data_tests:
+          - unique
+          - not_null
+      - name: order_date_key
+        description: FK to dim_date (YYYYMMDD).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: customer_sk
+        description: FK to dim_customers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: product_sk
+        description: FK to dim_products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: employee_sk
+        description: FK to dim_employees, the SCD2 row valid on order_date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_sk
+      - name: net_amount
+        description: Net revenue in VND as booked (DQ14).
+        data_tests:
+          - not_null
+      - name: cost_amount
+        description: quantity * dim_products.cost_price (Type 1 cost, current value).
+        data_tests:
+          - not_null
+      - name: margin_amount
+        description: net_amount - cost_amount.
+        data_tests:
+          - not_null
+      - name: is_post_resign_sale
+        description: Order date after the selling rep's resign_date (A-DQ08, 547 lines).
+        data_tests:
+          - not_null
+      - name: is_unassigned_customer
+        description: The customer's mapped rep resigned before the order date (A-DQ09, 4,739 lines / 6,361,734,300 VND).
+        data_tests:
+          - not_null
+      - name: is_off_territory
+        description: Mapping active on the order date and the seller is not the mapped rep (A-DQ09, expected 0).
+        data_tests:
+          - not_null
+
+  - name: fact_distributor_orders
+    description: >
+      Distributor order fact, one row per order line (order_id + product_id,
+      DQ02): 35,945 rows. Cancelled lines are kept with is_cancelled = true
+      (1,740) and excluded from fill rate and on-time in the mart (A-DQ20).
+      is_on_time is recomputed from the dates; the stored value is kept as
+      source_ontime_flag (177 lines differ, DQ20).
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 35945
+      - row_count_equals:
+          name: fact_distributor_orders_no_unknown_fks
+          arguments:
+            expected: 0
+          config:
+            where: "distributor_sk = '-1' or product_sk = '-1' or supervisor_employee_sk = '-1'"
+      - row_count_equals:
+          name: fact_distributor_orders_cancelled_1740
+          arguments:
+            expected: 1740
+          config:
+            where: "is_cancelled"
+      - row_count_equals:
+          name: fact_distributor_orders_on_time_14628
+          arguments:
+            expected: 14628
+          config:
+            where: "is_on_time"
+      - row_count_equals:
+          name: fact_distributor_orders_ontime_diff_177
+          arguments:
+            expected: 177
+          config:
+            where: "is_on_time <> source_ontime_flag"
+            severity: warn
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "qty_delivered <= qty_ordered"
+    columns:
+      - name: distributor_order_line_sk
+        description: Surrogate key, md5 of order_id + product_id.
+        data_tests:
+          - unique
+          - not_null
+      - name: order_date_key
+        description: FK to dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: expected_delivery_date_key
+        description: FK to dim_date; reaches 20250102 (DQ19).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: actual_delivery_date_key
+        description: FK to dim_date.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: distributor_sk
+        description: FK to dim_distributors.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_distributors')
+                field: distributor_sk
+      - name: product_sk
+        description: FK to dim_products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: supervisor_employee_sk
+        description: FK to dim_employees, the supervisor's SCD2 row valid on order_date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_sk
+      - name: is_cancelled
+        description: delivery_status = 'Cancelled' (1,740 lines).
+        data_tests:
+          - not_null
+      - name: is_on_time
+        description: actual_delivery_date <= expected_delivery_date (A-DQ20, 14,628 lines).
+        data_tests:
+          - not_null
+      - name: source_ontime_flag
+        description: Stored ontime_delivery = 'Yes' (14,451 lines).
+        data_tests:
+          - not_null
+
+  - name: fact_returns
+    description: >
+      Returns fact, one row per return_id: 3,665 rows. Linked to the sales
+      line through sales_line_sk; employee_sk is the sale's SCD2 row, so a
+      return is charged to the same rep version as the revenue it reverses.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 3665
+      - row_count_equals:
+          name: fact_returns_no_unknown_fks
+          arguments:
+            expected: 0
+          config:
+            where: "sales_line_sk = '-1' or customer_sk = '-1' or product_sk = '-1' or employee_sk = '-1'"
+      - row_count_equals:
+          name: fact_returns_on_undelivered_0
+          arguments:
+            expected: 0
+          config:
+            where: "is_return_on_undelivered"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "return_date >= order_date"
+    columns:
+      - name: return_sk
+        description: Surrogate key, md5 of return_id.
+        data_tests:
+          - unique
+          - not_null
+      - name: sales_line_sk
+        description: FK to fact_sales (the returned line, DQ07).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_sales')
+                field: sales_line_sk
+      - name: return_date_key
+        description: FK to dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: customer_sk
+        description: FK to dim_customers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: product_sk
+        description: FK to dim_products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: employee_sk
+        description: FK to dim_employees (the sale's SCD2 row).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_sk
+      - name: is_return_on_undelivered
+        description: Returned line is not 'Delivered' (DQ16, expected 0).
+        data_tests:
+          - not_null
+
+  - name: fact_targets
+    description: >
+      Sales target fact, one row per employee x month x plan version:
+      1,950 rows (v1 1,332 + v2 618, DQ18). is_latest = plan of record per
+      month (A-DQ18 option a, 1,284 rows). employee_sk = the SCD2 row valid on
+      the first day of the target month.
+    data_tests:
+      - row_count_equals:
+          arguments:
+            expected: 1950
+      - row_count_equals:
+          name: fact_targets_latest_1284
+          arguments:
+            expected: 1284
+          config:
+            where: "is_latest"
+      - row_count_equals:
+          name: fact_targets_no_unknown_employee
+          arguments:
+            expected: 0
+          config:
+            where: "employee_sk = '-1'"
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['employee_id', 'plan_version', 'target_month']
+    columns:
+      - name: target_sk
+        description: Surrogate key, md5 of employee_id + plan_version + target_month.
+        data_tests:
+          - unique
+          - not_null
+      - name: target_month_key
+        description: FK to dim_date (first day of the target month).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: employee_sk
+        description: FK to dim_employees, the SCD2 row valid at the start of the month.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_sk
+      - name: plan_version
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['v1', 'v2']
+      - name: is_latest
+        data_tests:
+          - not_null
