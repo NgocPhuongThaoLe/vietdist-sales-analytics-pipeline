@@ -34,3 +34,30 @@ The same work in dbt: 11 staging models in `vietdist_dbt/models/staging/`, inclu
 | 10 | No source freshness | `loaded_at_field: _loaded_at` is set for the source, so `dbt source freshness` can run once thresholds are added (none yet). |
 | 11 | No materialisation control | `+materialized: view` for staging in `dbt_project.yml`; switching a model to a table or incremental is a config change, and dbt handles the DDL. |
 
+## Gold phase (v0.3.2 – v0.4.0)
+
+dbt solved the problems inside the transformations. What hurt while building Gold is everything around them: starting the runs, ordering the tools and noticing when something is missing.
+
+| # | Pain point | What happened / what it means |
+|---|---|---|
+| 1 | Every step is run by hand | Start Docker, load `.env`, run the loaders, change folder, run `dbt deps` and `dbt build`. Each is a separate command in a terminal, and skipping one only shows up later. |
+| 2 | No schedule | The warehouse is as fresh as the last time I remembered to run it. If a new monthly file arrives, nothing starts. |
+| 3 | Run order across tools lives in my head | `ref()` orders the dbt models, but dbt cannot see the Python loaders. "Loaders first, then dbt" is written nowhere that a machine enforces. |
+| 4 | A missing table and no warning | The database had lost the fact tables and nothing said so. It only surfaced when the marts failed with `relation does not exist`. |
+| 5 | A selective build fails on models it did not build | `dbt build -s +mart_...` also ran tests that touch models outside the selection, such as a foreign key test from a fact the mart does not use, and errored because that table did not exist. `--indirect-selection buildable` skips those tests. |
+| 6 | PowerShell quoting breaks `psql` commands | Nested quotes in `psql -c "..."` do not survive PowerShell 5.1 → Docker → `sh`. SQL now goes in through stdin. |
+| 7 | An analysis file was built as a table | `gold_step3_checks.sql` sat under `models/`, so dbt silently built `dwh.gold_step3_checks`. Moved to `analyses/` in v0.3.5: in dbt the folder decides what a file becomes. |
+
+`scripts/rebuild_all` (v0.4.0) fixes part of this: one command runs the loaders and dbt in the right order from empty schemas, stops on the first error and keeps a log. It also cures #4 by rebuilding everything. But someone still has to start it.
+
+### Why this leads to Airflow
+
+| Need | Today | With Airflow |
+|---|---|---|
+| Scheduling | I start the script by hand (#1, #2) | The DAG runs on a schedule |
+| Dependencies across Python and dbt | Order fixed in a script that always rebuilds everything (#3) | Loaders → dbt build → tests as tasks; a failed task stops the ones after it and can be rerun alone |
+| Retries | If a step fails, start again from the top | Retries per task, with a delay |
+| Alerting | Nobody is told; I find out when a query breaks (#4) | A notification when a task fails |
+| Run history | One log file per run; `raw.ingest_log` covers the loaders only and is dropped by a rebuild; dbt overwrites `run_results.json` every time | Every run, with its status, duration and logs, in one place |
+
+Airflow is planned for v1.1.0, after the Power BI pages. It does not fix #6 and #7; those are habits: SQL through stdin, analyses outside `models/`.

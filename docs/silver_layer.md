@@ -34,7 +34,8 @@ dbt docs serve
 On macOS/Linux, load the environment with `source ../scripts/load_env.sh`; the dbt commands are the same.
 
 - `dbt deps` installs `dbt_utils`.
-- `dbt build` builds the 13 staging views and runs the 185 tests.
+- `dbt build` builds the 13 staging views and runs their 185 tests, and now also builds Gold (382 tests in total, see [`gold_layer.md`](gold_layer.md)).
+- `dbt build -s staging --indirect-selection cautious` builds Silver only, with its 185 tests. Without the flag, dbt also runs 6 Gold tests that read staging models.
 - `dbt docs generate` and `dbt docs serve` build the lineage graph and column catalogue and open them at `http://localhost:8080`.
 
 ## From profiling to tests

@@ -15,11 +15,11 @@ Power BI Desktop connects to the Gold layer to report on sales performance and d
 | 2. Setup | Docker Compose PostgreSQL, `.env` config, dbt profile, repo structure | Done | 0.1.2 – 0.1.3 |
 | 3. Bronze | Load 10 sources into 11 raw tables; hash check, `raw.ingest_log` |  Done | 0.1.4 – 0.2.1 |
 | 4. Silver | 20 data issues profiled and verified; 13 dbt staging models, 185 tests (182 pass, 3 warn, 0 error); rows and net revenue reconcile to raw | Done | 0.2.2 – 0.3.0 |
-| 5. Gold | `dim_date`, SCD2 `dim_employee`, other dims, facts, marts | Next | 0.4.0 |
+| 5. Gold | 5 dims (SCD2 `dim_employees`), 4 facts, 1 bridge, 3 marts; full rebuild runs 382 tests (379 pass, 3 warn, 0 error); facts and marts reconcile to raw | Done | 0.3.2 – 0.4.0 |
 | 6. Power BI | 3 core report pages (sales, sales vs target, distributor service) | Planned | 1.0.0 |
 
 
-Current version: **0.3.0**. Full history: [`docs/changelog.md`](docs/changelog.md).
+Current version: **0.4.0**. Full history: [`docs/changelog.md`](docs/changelog.md).
 
 
 ## I. Design
@@ -73,7 +73,7 @@ The warehouse must answer five groups of business questions (BR1–BR5). Each re
 | `dim_employees` | Dimension | Sales reps, with region/team changes and resignations from `Change_Log` | Type 2 |
 | `dim_customers` | Dimension | Customer type, territory, tax code, phone | Type 1 |
 | `dim_products` | Dimension | Category, unit, list price, cost price | Type 1 |
-| `dim_distributors` | Dimension | Region, assigned supervisor | Type 2 |
+| `dim_distributors` | Dimension | Region, assigned supervisor | Type 1 |
 | `fact_sales` | Fact | 1 sales order line (`order_id` + `product_id`) | – |
 | `fact_targets` | Fact | Employee × month × plan version (v1 full year, v2 H2 re-plan) | Versioned |
 | `fact_returns` | Fact | 1 returned line, linked to the original sale | – |
@@ -172,7 +172,9 @@ vietdist-sales-analytics-pipeline/
 ├── data/raw/          # Source files (git-ignored)
 ├── docker/            # PostgreSQL init script: schemas, ingest log
 ├── loaders/           # Python Extract & Load      → Bronze
-├── vietdist_dbt/      # dbt models and tests        → Silver (staging), Gold (dwh, planned)
+├── vietdist_dbt/      # dbt models and tests        → Silver (staging/), Gold (dwh/: dims/, facts/, bridges/, marts/)
+│   └── analyses/      # Example queries, one per business requirement (BR1–BR3)
+├── scripts/           # load_env (.env → terminal), rebuild_all (full rebuild), each .ps1 / .sh
 ├── sql/profiling/     # SQL checks behind the data issues
 ├── notebooks/         # Source exploration
 └── docs/              # Setup guide, data sources, data issues, assumptions, changelog
@@ -213,10 +215,20 @@ Turns the raw tables into clean, typed and tested dbt staging views in schema `s
 Build commands, cleaning steps, target versioning and validation: [`docs/silver_layer.md`](docs/silver_layer.md).
 
 ### C. Gold Layer
-#### Fact and Dimension Tables
-#### Sales vs. Target Mart
-#### Distributor Performance Mart
 
+Turns the staging views into a star schema and three reporting marts, built as dbt tables in schema `dwh`.
+
+- **Star schema:** 5 dims, 4 facts and 1 bridge; every fact row finds its dim rows (0 unknown keys)
+- **Employee history (SCD2):** `dim_employees` keeps the 5 region transfers and 8 resignations, so revenue lands on the rep's region on the order date (A-G01, A-G05)
+- **One mart per Power BI page:** `mart_sales_monthly` (BR1), `mart_sales_vs_target` (BR2), `mart_distributor_performance` (BR3)
+- **Business rules decided and logged:** original vs latest plan (A-DQ18), post-resign sales not credited to a target (A-BR2-02), cancelled lines out of the service KPIs (A-DQ20) – see [`assumptions_log.md`](docs/assumptions_log.md)
+- **Tested:** 193 tests on the Gold models – 193 pass, 0 warn, 0 error
+- **Reconciled:** every fact and mart total reconciles, net revenue equals raw at 158,957,563,200 VND – see [section IV.B](#b-source-to-target-reconciliation)
+- **One-command rebuild:** `scripts/rebuild_all.ps1` drops the schemas, reloads raw and runs `dbt build` in 49 seconds; on macOS/Linux, `bash scripts/rebuild_all.sh` (syntax-checked, not yet run there)
+
+![Gold lineage: raw tables to the three marts](images/vietdist_gold_lineage_v1.png)
+
+Grain, row counts, decisions and validation of every model: [`docs/gold_layer.md`](docs/gold_layer.md).
 
 ## IV. Testing and Validation
 
@@ -224,12 +236,32 @@ Build commands, cleaning steps, target versioning and validation: [`docs/silver_
 
 `dbt build` runs 185 tests on the 13 staging models (2026-11-28): **182 pass, 3 warn, 0 error**. The 3 warnings document known issues at their exact count: 547 post-resign sales (DQ08), 196 customers mapped to a resigned rep (DQ09), 177 `ontime_delivery` mismatches (DQ20). Every DQ issue maps to named tests: see the [test coverage table](docs/data_issues.md#test-coverage) in `docs/data_issues.md`.
 
+The full `dbt build`, Silver and Gold together, runs 382 tests (2026-12-10): **379 pass, 3 warn, 0 error**. The warnings are the same 3.
+
 ### B. Source-to-Target Reconciliation
+
+Two error-level dbt tests compare every total on each build: `assert_gold_facts_reconcile` (fact = staging = raw figure) and `assert_marts_reconcile` (mart = fact = expected, 22 checks). Both pass on a full rebuild from empty schemas (2026-12-10). Amounts in VND.
+
+| Check | Expected | Facts | Marts | dbt test |
+|---|---|---|---|---|
+| Sales lines | 119,101 | 119,101 | 119,101 | `row_count_equals_fact_sales_119101`, `assert_marts_reconcile` |
+| Sales net revenue (BR1 and BR2) | 158,957,563,200 | 158,957,563,200 | 158,957,563,200 | `assert_gold_facts_reconcile`, `assert_marts_reconcile` |
+| of which post-resign sales (A-DQ08) | 736,436,300 | 736,436,300 | 736,436,300 | `assert_marts_reconcile` |
+| Targets v1 | 279,998,400,000 | 279,998,400,000 | 279,998,400,000 | `assert_gold_facts_reconcile`, `assert_marts_reconcile` |
+| Targets v2 | 139,998,000,000 | 139,998,000,000 | – | `assert_gold_facts_reconcile` |
+| Targets latest (A-DQ18) | 279,996,800,000 | 279,996,800,000 | 279,996,800,000 | `assert_gold_facts_reconcile`, `assert_marts_reconcile` |
+| Distributor order lines | 35,945 | 35,945 | 35,945 | `row_count_equals_fact_distributor_orders_35945`, `assert_marts_reconcile` |
+| of which cancelled | 1,740 | 1,740 | 1,740 | `fact_distributor_orders_cancelled_1740`, `assert_marts_reconcile` |
+| Distributor gross | 176,020,881,530 | 176,020,881,530 | 176,020,881,530 | `assert_gold_facts_reconcile`, `assert_marts_reconcile` |
+| Distributor delivered | 149,284,908,690 | 149,284,908,690 | 149,284,908,690 | `assert_gold_facts_reconcile`, `assert_marts_reconcile` |
+| Returns | 1,308,971,000 | 1,308,971,000 | – | `assert_gold_facts_reconcile` |
+
+All 22 mart checks, including margin, quantities and the BR3 rates: [`docs/gold_layer.md`](docs/gold_layer.md#reconciliation).
 
 ### C. Incremental Load and Rerun Tests
 
 ### D. SCD Type 2 Validation
-`dim_employees` is SCD Type 2, built in a model from SRC07 v1/v2 and the Change_Log ([A-G01](docs/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)). A resigned employee's active row ends at `resign_date` and a closing `Resigned` row starts the next day ([A-G05](docs/assumptions_log.md#a-g05--closing-resigned-row-in-dim_employees)). `dbt build -s dim_employees` runs 23 tests (2026-12-07): **23 pass, 0 warn, 0 error**. The key ones:
+`dim_employees` is SCD Type 2, built in a model from SRC07 v1/v2 and the Change_Log ([A-G01](docs/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)). A resigned employee's active row ends at `resign_date` and a closing `Resigned` row starts the next day ([A-G05](docs/assumptions_log.md#a-g05--closing-resigned-row-in-dim_employees)). `dbt test -s dim_employees` runs 27 tests, now that the facts join to it (2026-12-10): **27 pass, 0 warn, 0 error**. The key ones:
 
 | Check | Expected | Actual | dbt test |
 |---|---|---|---|
@@ -242,6 +274,8 @@ Build commands, cleaning steps, target versioning and validation: [`docs/silver_
 | Sales lines (of 119,101) matching 0 or more than 1 employee row on `order_date` | 0 | 0 | `assert_dim_employees_sales_match_one_period` |
 | Sales lines where "on a `Resigned` row" ≠ `is_post_resign_sale` (547 flagged, A-DQ08) | 0 | 0 | `assert_dim_employees_sales_match_one_period` |
 | DQ11: transfers' lines from 2024-07-01 / net VND / lines on another region | 2,272 / 2,921,796,400 / 0 | 2,272 / 2,921,796,400 / 0 | `assert_dim_employees_dq11_transfer_sales` |
+| Same DQ11 and `Resigned`-row checks through `fact_sales.employee_sk` | 0 differences | 0 | `assert_fact_sales_scd2_spot_checks` |
+| Employee keys in the 4 facts with no `dim_employees` row | 0 | 0 | 4 `relationships_fact_*_dim_employees_` tests |
 
 Example: EMP1004 is in Miền Bắc from 2024-01-01 to 2024-06-30 and in Miền Trung from 2024-07-01. EMP1054 resigned on 2024-05-24, so the `Resigned` row starts on 2024-05-25 and the employee's 2024-05-25+ sales join to it.
 
@@ -262,15 +296,22 @@ Example: EMP1004 is in Miền Bắc from 2024-01-01 to 2024-06-30 and in Miền 
 ## V. How to Run Locally
 ### A. First Run
 
-After the Quick start (section II), build and test Silver from `vietdist_dbt/`:
+After the Quick start (section II), build and test Silver and Gold from `vietdist_dbt/`:
 
 ```powershell
 . ..\scripts\load_env.ps1          # macOS/Linux: source ../scripts/load_env.sh
 dbt deps                            # installs dbt_utils
-dbt build                           # 13 staging views + 185 tests
+dbt build                           # 26 models + 382 tests: 379 pass, 3 warn, 0 error
 dbt docs generate                   # lineage graph and catalogue
 dbt docs serve                      # opens the docs site at http://localhost:8080
 ```
+
+To rebuild everything from scratch instead (drops all schemas, reloads raw, then builds), run one command from the project root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Linux: bash scripts/rebuild_all.sh
+```
+
 ### B. Simulate a New Monthly File
 ### C. Verify the Output
 

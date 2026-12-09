@@ -109,7 +109,10 @@ Business rules chosen where the source data allows more than one reading. Each e
 
 Option (b) was chosen, with the separate flag named `is_unassigned_customer`.
 
-**Where it will be applied:** Gold `fact_sales` (`is_off_territory`, `is_unassigned_customer`) and `mart_sales_vs_target` (credit the selling rep, SCD2 region on the order date). Planned tests: `is_off_territory` count = 0 (error), `is_unassigned_customer` count = 4,739 (warn).
+**Where it is applied**
+- `fact_sales`: `is_off_territory`, `is_unassigned_customer`.
+- `mart_sales_vs_target`: revenue is credited to the selling rep (`employee_id`, `actual_revenue`), with the `region` and `team` of that rep's SCD2 row on the order date.
+- Tests: `fact_sales_off_territory_0` (count = 0, error) and `fact_sales_unassigned_customer_4739` (count = 4,739, warn).
 
 ---
 

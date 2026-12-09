@@ -82,12 +82,12 @@ vietdist-sales-analytics-pipeline/
 │   ├── packages.yml                # dbt_utils (package-lock.yml pins the resolved version)
 │   ├── models/
 │   │   ├── staging/                # _sources.yml (11 raw tables), _stg_models.yml (docs + tests), stg_*.sql (13 models: 6 masters, 5 facts, 2 targets)
-│   │   └── dwh/                    # (planned)
-│   │       ├── dims/               # 6 dimensions
-│   │       ├── facts/              # 4 facts
+│   │   └── dwh/                    # Gold: star schema and marts
+│   │       ├── dims/               # 5 dimensions: dim_date, dim_products, dim_customers, dim_distributors, dim_employees
+│   │       ├── facts/              # 4 facts: fact_sales, fact_distributor_orders, fact_returns, fact_targets
 │   │       ├── bridges/            # bridge_promotion_product
-│   │       └── marts/              # 3 marts for Power BI
-│   ├── snapshots/                  # (planned) dim_employee SCD Type 2
+│   │       └── marts/              # 3 marts for Power BI: mart_sales_monthly, mart_sales_vs_target, mart_distributor_performance
+│   ├── snapshots/                  # Not used (A-G01); init_db.sql still creates the schema
 │   ├── tests/
 │   │   ├── generic/                # row_count_equals.sql (reusable generic test)
 │   │   └── staging/                # Singular tests (assert_*, warn_*)
@@ -132,7 +132,7 @@ vietdist-sales-analytics-pipeline/
 | `data/raw/` | Source files |
 | `loaders/` | Python loaders → **Layer 1 Raw (Bronze)** |
 | `vietdist_dbt/models/staging/` | **Layer 2 Staging (Silver)** |
-| `vietdist_dbt/models/dwh/` + `vietdist_dbt/snapshots/` | **Layer 3 Warehouse (Gold)** |
+| `vietdist_dbt/models/dwh/` (`vietdist_dbt/snapshots/` is not used, A-G01) | **Layer 3 Warehouse (Gold)** |
 | `power_bi/` | Power BI reports |
 
 ## 3. Environment variables and dbt profile

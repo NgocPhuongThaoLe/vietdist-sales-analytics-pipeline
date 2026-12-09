@@ -140,9 +140,9 @@ There is one mart per Power BI page.
 | `mart_distributor_performance` | BR3 | month × distributor | fill rate and on-time % (both **excluding Cancelled**, A-DQ20), average delay days, cancelled lines, `is_inactive` (A-BR3-01) |
 
 **Tests**
-- [ ] Mart totals = fact totals (net revenue, latest target).
-- [ ] Revenue achievement is never NULL where the target > 0.
-- [ ] `actual_new_customers` = 82.
+- [x] Mart totals = fact totals (net revenue, latest target).
+- [x] Revenue achievement is never NULL where the target > 0.
+- [x] `actual_new_customers` = 82.
 
 **Done when:** each mart answers its BR questions in one SELECT. Save 2–3 example queries in `analyses/`. Then commit and tag **v0.3.5**.
 
@@ -150,12 +150,14 @@ There is one mart per Power BI page.
 
 ## Step 5 – Validation, docs, release → v0.4.0 · Prompt J
 
-- [ ] Run a full rebuild from scratch: drop the schemas, load raw, then `dbt build`. Record PASS/WARN/ERROR and the run time.
-- [ ] Run `dbt docs generate` and save a lineage screenshot to `images/`.
-- [ ] Write a new `docs/gold_layer.md`, structured like `silver_layer.md`.
-- [ ] Update the README: §III.D, §IV.B (reconciliation table), §IV.D (SCD2) and the status table (Gold = Done). In A-DQ09, change "will be applied" to "is applied".
-- [ ] `pain_points.md`: add the Gold-phase pain points (manual runs and no schedule are the reasons for Airflow).
+- [x] Run a full rebuild from scratch: drop the schemas, load raw, then `dbt build`. Record PASS/WARN/ERROR and the run time.
+- [x] Run `dbt docs generate` and save a lineage screenshot to `images/`.
+- [x] Write a new `docs/gold_layer.md`, structured like `silver_layer.md`.
+- [x] Update the README: §III.D, §IV.B (reconciliation table), §IV.D (SCD2) and the status table (Gold = Done). In A-DQ09, change "will be applied" to "is applied".
+- [x] `pain_points.md`: add the Gold-phase pain points (manual runs and no schedule are the reasons for Airflow).
 - [ ] Add a changelog row. Claude reviews the zip, then tag **v0.4.0**.
+
+> README Gold went into §III.C, not §III.D.
 
 ---
 

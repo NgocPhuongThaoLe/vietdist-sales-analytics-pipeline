@@ -1,6 +1,6 @@
 # vietdist_dbt
 
-dbt Core project for the VietDist warehouse. It transforms the raw tables loaded by the Python loaders (schema `raw`) into tested staging views (Silver, schema `staging`) and, from Phase 3, the star schema and marts (Gold, schema `dwh`).
+dbt Core project for the VietDist warehouse. It transforms the raw tables loaded by the Python loaders (schema `raw`) into tested staging views (Silver, schema `staging`) and, since v0.4.0, the star schema and marts (Gold, schema `dwh`).
 
 Project overview: [README](../README.md). Silver details: [`docs/silver_layer.md`](../docs/silver_layer.md).
 
@@ -9,8 +9,8 @@ Project overview: [README](../README.md). Silver details: [`docs/silver_layer.md
 | Layer | Folder | Schema | Materialisation | Status |
 |---|---|---|---|---|
 | Silver | `models/staging/` | `staging` | view | ✅ 13 models, 185 tests (182 pass, 3 warn, 0 error) |
-| Gold | `models/dwh/` | `dwh` | table | ⏳ Planned (Phase 3) |
-| SCD2 snapshot | `snapshots/` | `snapshots` | snapshot | ⏳ Planned (`dim_employee`) |
+| Gold | `models/dwh/` | `dwh` | table | ✅ 13 models (5 dims, 4 facts, 1 bridge, 3 marts), 193 tests (193 pass, 0 warn, 0 error) |
+| SCD2 snapshot | `snapshots/` | `snapshots` | – | Not used: SCD2 `dim_employees` is built in a model ([A-G01](../docs/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)) |
 
 ## Structure
 
@@ -20,16 +20,23 @@ vietdist_dbt/
 ├── packages.yml             # dbt_utils 1.4.1
 ├── profiles.example.yml     # Template for ~/.dbt/profiles.yml (reads .env variables)
 ├── models/
-│   └── staging/
-│       ├── _sources.yml     # The 11 raw tables
-│       ├── _stg_models.yml  # Column docs and tests for every staging model
-│       └── stg_*.sql        # 13 models: 6 masters, 5 facts, 2 sales targets
+│   ├── staging/
+│   │   ├── _sources.yml     # The 11 raw tables
+│   │   ├── _stg_models.yml  # Column docs and tests for every staging model
+│   │   └── stg_*.sql        # 13 models: 6 masters, 5 facts, 2 sales targets
+│   └── dwh/                 # Gold; each folder has a _*.yml with column docs and tests
+│       ├── dims/            # 5 dims, incl. SCD2 dim_employees
+│       ├── facts/           # 4 facts
+│       ├── bridges/         # bridge_promotion_product
+│       └── marts/           # 3 marts, one per Power BI page
+├── analyses/                # Example queries per business requirement (br1_, br2_, br3_) + Step 3 checks
 ├── macros/
 │   ├── clean_text.sql       # Fake nulls → NULL, trim, Unicode NFC
 │   ├── clean_code.sql       # clean_text + upper-case, for ids and codes
 │   └── generate_schema_name.sql  # Use schema names exactly as configured
 └── tests/
     ├── generic/             # row_count_equals
+    ├── dwh/                 # Singular tests: SCD2, spot checks, reconciliation
     └── staging/             # Singular tests: assert_* (error), warn_* (known issues)
 ```
 
@@ -51,10 +58,10 @@ Useful commands:
 | Command | What it does |
 |---|---|
 | `dbt debug` | Checks the connection and which `profiles.yml` is used |
-| `dbt build` | Builds all models and runs all tests in dependency order |
-| `dbt build -s staging` | Only the staging models and their tests |
+| `dbt build` | Builds Silver, the seed `label_translations` and Gold, and runs all 382 tests, in dependency order |
+| `dbt build -s staging --indirect-selection cautious` | Builds Silver only, with its 185 tests. Without the flag, dbt also runs 6 Gold tests that read staging models |
 | `dbt build -s stg_returns+` | One model and everything downstream of it |
-| `dbt test -s stg_sales_transactions` | Tests for one model, without rebuilding |
+| `dbt test -s stg_sales_transactions` | Every test that reads one model (Gold tests included), without rebuilding |
 | `dbt ls -s source:raw.src07_employee_master+` | What depends on one raw table |
 | `dbt docs generate` then `dbt docs serve` | Lineage graph and column catalogue at `http://localhost:8080` |
 
