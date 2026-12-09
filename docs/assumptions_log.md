@@ -14,6 +14,7 @@ Business rules chosen where the source data allows more than one reading. Each e
 | A-G03 | Surrogate keys and unknown members | Decided | 2026-12-05 |
 | A-G04 | Vietnamese values kept; English labels in `*_en` columns | Decided | 2026-12-05 |
 | A-G05 | Resigned employees get a closing `Resigned` SCD2 row | Decided | 2026-12-05 |
+| A-BR1-01 | Sales mart: region = the selling rep's SCD2 region; dense month grid for MoM % | Decided | 2026-12-09 |
 | A-BR2-01 | New customers: actual by `join_date`; no achievement % (target not plausible, DQ21) | Decided | 2026-12-05 |
 | A-BR2-02 | Post-resign sales are not credited to the resigned rep's target | Decided | 2026-12-05 |
 | A-BR2-03 | Employees with no target (3 Area Managers): no rows in the target mart | Decided | 2026-12-05 |
@@ -272,6 +273,22 @@ An `accepted_values` test on every `*_en` column fails if a new source value has
 **Tests:** no overlapping or missing days per employee; one `is_current` row per employee; every `is_post_resign_sale` line joins to a `Resigned` row and no other line does (error).
 
 ---
+## A-BR1-01 – Region and MoM % in `mart_sales_monthly`
+
+**Issue:** BR1 asks for net revenue by region, and for month-over-month change. Two readings of "region" exist, and MoM % needs a previous month that is not always there.
+
+**Status:** Decided 2026-12-09.
+
+**Decision**
+- **Region = the selling rep's region on the order date** (`fact_sales.employee_sk` → SCD2 `dim_employees`), not the customer's region. It is the same region as `mart_sales_vs_target`, so the BR1 and BR2 pages show the same regional totals, and the 2,272 July+ lines (2,921,796,400 VND) of the 5 transferred reps land on their new region (DQ11). The customer's region equals the stored SRC01 `region` (DQ14); most of those 2,272 lines are to customers still in the old region, so a customer-geography view would differ for exactly those lines. It can be added later from `fact_sales` → `dim_customers` if the business asks.
+- **Dense grid:** every region × channel × product that sold in the year gets a row for every month of the sales period, with 0 when nothing sold. `prev_month_net_revenue` is then complete, and MoM % = Σ `net_revenue` / Σ `prev_month_net_revenue` − 1 is correct at any level after Power BI sums the rows. The first month has `prev_month_net_revenue` NULL.
+- **Net revenue** = `net_amount` (after discount, before returns; returns are BR4). The 547 post-resign lines are included (A-BR2-02) and also shown as `post_resign_net_revenue`.
+
+**Option rejected:** customer region (matches the raw file, but then the BR1 and BR2 pages disagree by region and the DQ11 transfers stay in the old region).
+
+**Where it is applied:** `mart_sales_monthly`. Tests: unique grain, reconciliation to `fact_sales` (`tests/dwh/assert_marts_reconcile.sql`).
+
+---
 
 ## A-BR2-01 – New-customer actual
 
@@ -353,3 +370,6 @@ An `accepted_values` test on every `*_en` column fails if a new source value has
 **Decision:** `is_inactive = (status = 'Inactive')`. In this sample both rules give the same 13 distributors, and the status is the business's own label. An N-month rule is not needed.
 
 **Where it is applied:** `dim_distributors.is_inactive`, `mart_distributor_performance`. Test: inactive distributors have 0 order lines (warn).
+
+
+`mart_distributor_performance` also carries `last_order_date` and `months_since_last_order` (counted to the last month of the order period), so the Power BI page can show an N-month view if the business later asks for one, without a second rule in the warehouse.

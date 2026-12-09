@@ -1,6 +1,7 @@
 # Changelog
 | Date | Version | Changes |
 | --- | --- | --- |
+| 2026-12-09 | 0.3.5 | Gold Step 4: marts `mart_sales_monthly` (BR1), `mart_sales_vs_target` (BR2), `mart_distributor_performance` (BR3) in `models/dwh/marts/` + `_marts.yml`; reconciliation test `tests/dwh/assert_marts_reconcile.sql`; example queries `analyses/br1–br3_*.sql`. A-BR1-01 added. Fix: `gold_step3_checks.sql` moved from `models/dwh/analyses/` to `analyses/` (it was being built as a table `dwh.gold_step3_checks`). |
 | 2026-12-08 | 0.3.4 | Gold Step 3: `fact_sales`, `fact_distributor_orders`, `fact_returns`, `fact_targets`, `bridge_promotion_product`; FK, flag-count and reconciliation tests (`assert_gold_facts_reconcile`, `assert_fact_sales_scd2_spot_checks`): all pass, every amount matches raw to the VND. README III.C, IV.B filled. |
 | 2026-12-07 | 0.3.3 | Gold Step 2: SCD2 `dim_employees` (127 rows + unknown, A-G01, A-G05); seed `label_translations` + `change_type` labels; 6 singular SCD2 tests: 23 pass. README IV.D filled. |
 | 2026-12-07 | 0.3.2 | Gold Step 1: static dims dim_date, dim_products, dim_customers, dim_distributors; seed label_translations : PASS=48. |

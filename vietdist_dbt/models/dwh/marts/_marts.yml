@@ -1,0 +1,265 @@
+version: 2
+
+# One mart per Power BI page (BR1-BR3). Totals reconcile to the facts in
+# tests/dwh/assert_marts_reconcile.sql; example questions in analyses/br*_*.sql.
+
+models:
+  - name: mart_sales_monthly
+    description: >
+      BR1 Sales performance. One row per month x region x channel x product
+      (category via the product). Region = the selling rep's SCD2 region on
+      the order date, as in mart_sales_vs_target (A-BR1-01). Dense grid: every
+      region x channel x product that sold in the year has a row for every
+      month of the sales period (0 when nothing sold), so
+      prev_month_net_revenue is complete and MoM % = sum(net_revenue) /
+      sum(prev_month_net_revenue) - 1 at any level. Net revenue = net_amount
+      (after discount, before returns). Includes the 547 post-resign lines.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [month_start, region, channel, product_sk]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "margin_amount = net_revenue - cost_amount"
+      # the sales period starts in January (2024), so only month 1 has no previous month
+      - dbt_utils.expression_is_true:
+          name: mart_sales_monthly_prev_month_only_in_first_month_is_null
+          arguments:
+            expression: "(prev_month_net_revenue is null) = (month_num = 1)"
+    columns:
+      - name: sales_monthly_sk
+        description: Surrogate key, md5 of month_start + region + channel + product_sk.
+        data_tests: [unique, not_null]
+      - name: month_start
+        description: First day of the order month.
+        data_tests: [not_null]
+      - name: month_key
+        description: FK to dim_date (YYYYMMDD of month_start).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: region
+        description: Selling rep's region on the order date (Vietnamese), from dim_employees SCD2.
+        data_tests: [not_null]
+      - name: region_en
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['North', 'Central', 'South']
+      - name: channel
+        description: Order channel (order-level, DQ15).
+        data_tests: [not_null]
+      - name: product_sk
+        description: FK to dim_products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: category_en
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Food', 'Beverages', 'Household', 'Personal Care']
+      - name: net_revenue
+        description: Sum of fact_sales.net_amount in VND (0 when nothing sold).
+        data_tests: [not_null]
+      - name: margin_amount
+        description: net_revenue - cost_amount (cost = quantity x dim_products.cost_price).
+        data_tests: [not_null]
+      - name: post_resign_net_revenue
+        description: Part of net_revenue from post-resign lines (A-DQ08); included in net_revenue.
+      - name: prev_month_net_revenue
+        description: net_revenue of the same region x channel x product in the previous month; NULL in the first month of the period.
+      - name: margin_pct
+        description: Row-level margin % (NULL when net_revenue = 0). Recompute from sums in Power BI.
+      - name: net_revenue_mom_pct
+        description: Row-level MoM % (NULL in the first month or when the previous month was 0).
+      - name: has_sales
+        description: True when the row has at least one order line.
+
+  - name: mart_sales_vs_target
+    description: >
+      BR2 Sales vs target. One row per plan_scenario x month x employee.
+      plan_scenario 'v1' = the original plan, 'latest' = the plan of record
+      per month (v1 Jan-Jun, v2 Jul-Dec, A-DQ18). Actuals are the same in
+      both scenarios: filter on one scenario before summing. Actuals are
+      credited to the selling rep with the region of the SCD2 row on the
+      order date (DQ11). Post-resign sales are shown as post_resign_* and
+      never credited (A-BR2-02). New customers: target and actual (join_date,
+      82) side by side, no % (A-BR2-01, DQ21). Reps with no target have no
+      target rows (A-BR2-03); achievement is NULL, never 0 %, when there is
+      no target.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [plan_scenario, month_start, employee_id]
+      # revenue achievement is never NULL where a target exists
+      - dbt_utils.expression_is_true:
+          name: mart_sales_vs_target_achievement_not_null_when_target
+          arguments:
+            expression: "revenue_achievement_pct is not null"
+          config:
+            where: "target_revenue > 0"
+      # and is NULL where there is no target (A-BR2-03: not 0 %)
+      - dbt_utils.expression_is_true:
+          name: mart_sales_vs_target_achievement_null_without_target
+          arguments:
+            expression: "revenue_achievement_pct is null"
+          config:
+            where: "target_revenue is null"
+      - dbt_utils.expression_is_true:
+          name: mart_sales_vs_target_v1_rows_have_no_delta
+          arguments:
+            expression: "target_revenue_delta_vs_v1 = 0 and source_plan_version = 'v1'"
+          config:
+            where: "plan_scenario = 'v1'"
+      # target rows per scenario = fact_targets (v1 1,332, latest 1,284)
+      - row_count_equals:
+          name: mart_sales_vs_target_v1_target_rows_1332
+          arguments:
+            expected: 1332
+          config:
+            where: "plan_scenario = 'v1' and target_revenue is not null"
+      - row_count_equals:
+          name: mart_sales_vs_target_latest_target_rows_1284
+          arguments:
+            expected: 1284
+          config:
+            where: "plan_scenario = 'latest' and target_revenue is not null"
+      # A-BR2-03: the 3 Area Managers (no target, no sales) have no rows
+      - row_count_equals:
+          name: mart_sales_vs_target_no_area_manager_rows
+          arguments:
+            expected: 0
+          config:
+            where: "position = 'Area Manager'"
+            severity: warn
+    columns:
+      - name: sales_vs_target_sk
+        description: Surrogate key, md5 of plan_scenario + month_start + employee_id.
+        data_tests: [unique, not_null]
+      - name: plan_scenario
+        description: "'v1' (original plan) or 'latest' (plan of record per month)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['v1', 'latest']
+      - name: month_key
+        description: FK to dim_date (YYYYMMDD of month_start).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: employee_id
+        description: Selling rep; 'UNKNOWN' only for new customers that never ordered.
+        data_tests: [not_null]
+      - name: region
+        description: "Rep's SCD2 region in the month (sales: on the order date; target only: at the month start)."
+        data_tests: [not_null]
+      - name: source_plan_version
+        description: Plan version behind the target (v1 or v2); NULL when there is no target.
+      - name: target_revenue
+        description: Target revenue in VND for the scenario; NULL = no target.
+      - name: actual_revenue
+        description: Net revenue of the rep's sales in the month, post-resign lines excluded.
+        data_tests: [not_null]
+      - name: actual_quantity
+        data_tests: [not_null]
+      - name: actual_new_customers
+        description: Customers with join_date in the month, credited to the rep of their first order (A-BR2-01).
+        data_tests: [not_null]
+      - name: post_resign_revenue
+        description: Net revenue of post-resign lines (A-DQ08), not credited to the target (A-BR2-02).
+        data_tests: [not_null]
+      - name: total_net_revenue
+        description: actual_revenue + post_resign_revenue; sums to fact_sales net within one scenario.
+      - name: revenue_achievement_pct
+        description: 100 x actual_revenue / target_revenue; NULL without a target.
+      - name: target_revenue_v1
+        description: The v1 target of the same rep x month (for the v1 vs latest comparison).
+      - name: target_revenue_delta_vs_v1
+        description: target_revenue - target_revenue_v1 (0 on v1 rows).
+      - name: revenue_achievement_delta_pp_vs_v1
+        description: Achievement against this scenario minus achievement against v1, in percentage points.
+
+  - name: mart_distributor_performance
+    description: >
+      BR3 Distributor service. One row per month x distributor; dense grid
+      of all 138 distributors x every month of the order period, so the 13
+      inactive distributors and months without orders are visible. Fill
+      rate and on-time % exclude Cancelled lines and on-time is recomputed
+      from the dates (A-DQ20). Numerators and denominators are stored so
+      Power BI recomputes every rate as a ratio of sums. is_inactive =
+      status 'Inactive' (A-BR3-01).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [month_start, distributor_sk]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "order_lines = cancelled_lines + service_lines"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "on_time_lines + late_lines = service_lines"
+      # A-BR3-01: inactive distributors never ordered
+      - row_count_equals:
+          name: mart_distributor_performance_inactive_have_no_orders
+          arguments:
+            expected: 0
+          config:
+            where: "is_inactive and order_lines > 0"
+            severity: warn
+    columns:
+      - name: distributor_monthly_sk
+        description: Surrogate key, md5 of month_start + distributor_sk.
+        data_tests: [unique, not_null]
+      - name: month_key
+        description: FK to dim_date (YYYYMMDD of month_start, order month).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: distributor_sk
+        description: FK to dim_distributors.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_distributors')
+                field: distributor_sk
+      - name: is_inactive
+        description: status 'Inactive' (A-BR3-01).
+        data_tests: [not_null]
+      - name: cancelled_lines
+        description: Cancelled lines in the month; excluded from every rate.
+        data_tests: [not_null]
+      - name: service_lines
+        description: Non-cancelled lines, the denominator of on-time % and average delay.
+      - name: qty_ordered
+        description: Ordered quantity of non-cancelled lines (fill rate denominator).
+      - name: qty_delivered
+        description: Delivered quantity of non-cancelled lines (fill rate numerator).
+      - name: fill_rate_pct
+        description: 100 x qty_delivered / qty_ordered (non-cancelled); NULL without such lines.
+      - name: on_time_pct
+        description: 100 x on_time_lines / service_lines; on-time = actual <= expected date.
+      - name: avg_delay_days
+        description: Average of actual - expected delivery date in days (signed, negative = early), non-cancelled lines.
+      - name: avg_days_late
+        description: Average days late over late lines only.
+      - name: source_on_time_lines
+        description: Non-cancelled lines with the stored ontime_delivery = 'Yes' (DQ20, for comparison only).
+      - name: last_order_date
+        description: Last order date of the distributor in the whole period; NULL = never ordered.
+      - name: months_since_last_order
+        description: Whole months from the last order month to the last month of the order period; NULL = never ordered.
