@@ -1,6 +1,7 @@
 # Changelog
 | Date | Version | Changes |
 | --- | --- | --- |
+| 2026-12-08 | 0.3.4 | Gold Step 3: `fact_sales`, `fact_distributor_orders`, `fact_returns`, `fact_targets`, `bridge_promotion_product`; FK, flag-count and reconciliation tests (`assert_gold_facts_reconcile`, `assert_fact_sales_scd2_spot_checks`): all pass, every amount matches raw to the VND. README III.C, IV.B filled. |
 | 2026-12-07 | 0.3.3 | Gold Step 2: SCD2 `dim_employees` (127 rows + unknown, A-G01, A-G05); seed `label_translations` + `change_type` labels; 6 singular SCD2 tests: 23 pass. README IV.D filled. |
 | 2026-12-07 | 0.3.2 | Gold Step 1: static dims dim_date, dim_products, dim_customers, dim_distributors; seed label_translations : PASS=48. |
 | 2026-12-05 | 0.3.1 |  - README split: detail moved into `docs/` files.<br>- Gold layer planned: 5 steps from dims to marts (v0.3.2–v0.4.0).<br>- Ran `sql/profiling/gold_decisions_check.sql` (8 queries) as evidence for the decisions.<br>- Business decisions for Gold in `assumptions_log.md`.|
