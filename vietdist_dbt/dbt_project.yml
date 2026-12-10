@@ -24,6 +24,10 @@ models:
     dwh:
       +schema: dwh
       +materialized: table
+      # Read-only Power BI role (docker/postgres/init_db.sql). dbt drops and recreates the
+      # tables on every build, so the grant is applied again after each one.
+      +grants:
+        select: ['powerbi_reader']
 
 vars: 
   dim_date_start: '2024-01-01'
