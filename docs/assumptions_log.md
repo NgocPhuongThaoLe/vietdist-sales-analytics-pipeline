@@ -19,6 +19,11 @@ Business rules chosen where the source data allows more than one reading. Each e
 | A-BR2-02 | Post-resign sales are not credited to the resigned rep's target | Decided | 2026-12-05 |
 | A-BR2-03 | Employees with no target (3 Area Managers): no rows in the target mart | Decided | 2026-12-05 |
 | A-BR3-01 | Inactive distributor = SRC06 `status = 'Inactive'` | Decided | 2026-12-05 |
+| A-PBI-01 | Power BI: default plan scenario `latest`, one scenario at a time; v1 achievement from the v1 scenario | Decided | 2026-12-10 |
+| A-PBI-02 | Power BI: achievement colour bands are fixed (≥ 100 % / 70–< 100 % / < 70 %), not relative | Decided | 2026-12-10 |
+| A-PBI-03 | Power BI: inactive distributors only in their own list, not in the service visuals | Decided | 2026-12-10 |
+| A-PBI-04 | Power BI: default period = full year; MoM % = last month of the selection | Decided | 2026-12-10 |
+| A-PBI-05 | Power BI: Sales Supervisors in totals, but apart from the rep table and colour bands | Decided | 2026-12-10 |
 
 ---
 
@@ -376,3 +381,88 @@ An `accepted_values` test on every `*_en` column fails if a new source value has
 
 
 `mart_distributor_performance` also carries `last_order_date` and `months_since_last_order` (counted to the last month of the order period), so the Power BI page can show an N-month view if the business later asks for one, without a second rule in the warehouse.
+
+---
+
+## A-PBI-01 – Default plan scenario on the target page
+
+**Issue:** `mart_sales_vs_target` has every rep × month twice, once per `plan_scenario` (`v1`, `latest`), and the actuals are the same in both. Summing over both scenarios doubles the actuals and mixes two targets.
+
+**Status:** Decided 2026-12-10.
+
+**Decision**
+- Page 2 has a **single-select** plan scenario slicer, default **`latest`** (the plan of record: v1 for January–June, v2 for July–December, [A-DQ18](#a-dq18--sales-target-v1-h2-rows-of-resigned-employees)).
+- The `Achievement %` measure returns blank when more than one scenario is in the filter context, so a missing slicer shows an empty card instead of a wrong number.
+- **v1 achievement and the delta in points** are computed on the `v1` scenario rows (Σ `actual_revenue` / Σ `target_revenue` where `plan_scenario = 'v1'`), not from the `target_revenue_v1` column on the `latest` rows. On `latest` rows that column misses the v1 H2 targets of the 8 resigned reps, who have no `latest` row in July–December: 48 rows, 10,743,800,000 VND (A-DQ18). Summed over the year it gives 269,254,600,000 VND instead of the v1 total 279,998,400,000 VND. Check `P2-09` in `pbi_expected_values.sql` shows both values.
+
+**Expected (full year, from the reconciled mart totals in [`gold_layer.md`](gold_layer.md#marts-vs-facts)):** actual credited revenue 158,221,126,900 VND (158,957,563,200 − 736,436,300 post-resign); achievement **56.51 %** against `latest` (279,996,800,000) and **56.51 %** against `v1` (279,998,400,000). The H2 re-plan moved target between reps but left the company total almost unchanged, so the full-year delta is about 0.00 points; the delta shows up per rep and per H2 month. Confirmed on the full data (2026-12-10): `P2-06` = 0.00 points for the full year and for July 2024; `P2-09` on `latest` = 269,254,600,000 VND.
+
+**Where it is applied:** Page 2 slicer and DAX measures (Step 2); `pbi_expected_values.sql` checks `P2-01` to `P2-09`.
+
+---
+
+## A-PBI-02 – Achievement colour bands
+
+**Issue:** the rep table and the region/team visuals colour achievement %. Company achievement is about 56.5 % of the latest target (A-PBI-01), so with usual bands most reps may be red.
+
+**Status:** Decided 2026-12-10.
+
+**Decision**
+- Fixed bands on revenue achievement %: **green ≥ 100 %**, **amber 70 % to < 100 %**, **red < 70 %**. Blank (no target) stays uncoloured.
+- The bands are not moved to fit the data (no relative or percentile bands). If most reps are red, the page says so: either the reps are far below plan, or the targets are not realistic (a target data issue like [DQ21](data_issues.md)). That is a finding for README §VI.C, not a colour problem.
+- No colour and no % on new customers (A-BR2-01).
+
+**Check:** `pbi_expected_values.sql` checks `P2-10` to `P2-16`.
+
+**Result (2026-12-10, full data, full year, `latest`):** 111 reps with a target: 12 green (≥ 100 %), 14 amber (70 to < 100 %), 85 red (< 70 %, 77 % of reps). Rep achievement: minimum 0.00 %, median 39.72 %, maximum 391.85 %. Company achievement (56.51 %) is above the median because a few reps far above target carry the total. The bands stay as decided.
+
+Without the 9 Sales Supervisors (A-PBI-05, DQ22): 102 reps, 12 green, 14 amber, 76 red; minimum 7.92 %, median 41.62 %. The rest of the spread is in the source: monthly targets are almost flat across reps (coefficient of variation 0.26) while sales are not (1.29), because reps have very different customer bases (Central about 37 mapped customers per rep, South about 11). The reps at 0 % are the supervisors of DQ22; the reps above 200 % each have one very large customer (DQ23).
+
+**Where it is applied:** conditional formatting on Page 2 (Step 4).
+
+---
+
+## A-PBI-03 – Inactive distributors on the service page
+
+**Issue:** `mart_distributor_performance` keeps all 138 distributors in every month, including the 13 inactive ones ([A-BR3-01](#a-br3-01--inactive-distributors)), which have no order lines and therefore blank rates.
+
+**Status:** Decided 2026-12-10.
+
+**Decision**
+- The service visuals (cards, monthly trend, distributor table sorted by worst fill rate, fill rate vs on-time scatter) use **active distributors only** (`is_inactive = false`, 125 distributors).
+- The 13 inactive distributors are listed in **their own table** (id, name, tier, region, status, last order date: none).
+- The filter changes no number: inactive distributors have 0 lines, so every sum and rate is the same with or without them. It only keeps 13 empty rows out of the table and the scatter.
+
+**Where it is applied:** Page 3 filters (Step 4); `pbi_expected_values.sql` checks `P3-01` to `P3-07` use the same filter.
+
+---
+
+## A-PBI-04 – Default period and month-over-month %
+
+**Issue:** the pages can open on the last month with data (December 2024) or on the full year, and the MoM % card needs one month to compare.
+
+**Status:** Decided 2026-12-10.
+
+**Decision**
+- The pages open on the **full year 2024** (no month selected). The full-year totals are the ones that reconcile to raw, and the business requirements are yearly questions (sales by region, target achievement, distributor service over the year).
+- The month slicer narrows any page to one or more months.
+- **MoM %** = the last month in the selection against the month before it: Σ `net_revenue` / Σ `prev_month_net_revenue` − 1 for that month ([A-BR1-01](#a-br1-01--region-and-mom--in-mart_sales_monthly)). On the full year this is December against November. The card label names the month.
+- Sample month for the number-by-number check: **July 2024** (first month of the v2 re-plan and of the DQ11 transfers, so `latest` and `v1` differ).
+
+**Where it is applied:** Page 1 MoM card and the month slicer on all pages (Steps 2–4); `pbi_expected_values.sql` (`params.sample_month`).
+
+---
+
+## A-PBI-05 – Sales Supervisors on the target page
+
+**Issue:** 9 Sales Supervisors have rep-sized revenue targets in SRC02 (24.16 bn VND, `latest`, full year) but SRC08 maps no customers to them ([DQ22](data_issues.md)). They sold 0.54 bn VND (2.22 %), so they sit at the bottom of the rep table and in the red band.
+
+**Status:** Decided 2026-12-10.
+
+**Decision**
+- Cards and totals on Page 2 **keep** the supervisors: their targets are in the source, and the totals must reconcile to raw (achievement 56.51 %).
+- The rep table, the region/team achievement visuals and the colour-band counts **default to Sales Rep and Senior Sales Rep** (102 reps, 61.64 %).
+- The 9 supervisors are listed in **their own table**, with a note pointing to DQ22.
+- It uses the existing `position` column of `mart_sales_vs_target` (`position = 'Sales Supervisor'`), taken from the employee's current row in `dim_employees`, so no model change is needed.
+
+**Where it is applied:** Page 2 filters and the supervisors' table (Step 4).

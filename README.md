@@ -16,10 +16,10 @@ Power BI Desktop connects to the Gold layer to report on sales performance and d
 | 3. Bronze | Load 10 sources into 11 raw tables; hash check, `raw.ingest_log` |  Done | 0.1.4 – 0.2.1 |
 | 4. Silver | 20 data issues profiled and verified; 13 dbt staging models, 185 tests (182 pass, 3 warn, 0 error); rows and net revenue reconcile to raw | Done | 0.2.2 – 0.3.0 |
 | 5. Gold | 5 dims (SCD2 `dim_employees`), 4 facts, 1 bridge, 3 marts; full rebuild runs 382 tests (379 pass, 3 warn, 0 error); facts and marts reconcile to raw | Done | 0.3.2 – 0.4.0 |
-| 6. Power BI | 3 core report pages (sales, sales vs target, distributor service) | Planned | 1.0.0 |
+| 6. Power BI | 3 core report pages (sales, sales vs target, distributor service); read-only login, KPI definitions and expected values done | In progress | 0.4.1 – 1.0.0 |
 
 
-Current version: **0.4.0**. Full history: [`docs/changelog.md`](docs/changelog.md).
+Current version: **0.4.1**. Full history: [`docs/changelog.md`](docs/changelog.md).
 
 
 ## I. Design
@@ -42,7 +42,7 @@ File list, volume, scope rules and column types: [`data_sources.md`](docs/data_s
 
 ### C. Known Data Quality Issues
 
-The source files contain deliberate quality issues. Bronze loads them as-is; Silver handles and tests them. 20 issues are verified with SQL scripts, and each one has a named dbt test.
+The source files contain deliberate quality issues. Bronze loads them as-is; Silver handles and tests them. 23 issues are verified with SQL, and DQ01–DQ21 each have a named dbt test.
 
 - **Sales after resignation:** 547 sales lines (736M VND) by 8 employees after their resign date – flagged, never dropped
 - **Stale territory mapping:** not updated for the 8 resignations and 5 July transfers; 157 customers have no mapping
@@ -234,7 +234,7 @@ Grain, row counts, decisions and validation of every model: [`docs/gold_layer.md
 
 ### A. Data Quality Checks
 
-`dbt build` runs 185 tests on the 13 staging models (2026-11-28): **182 pass, 3 warn, 0 error**. The 3 warnings document known issues at their exact count: 547 post-resign sales (DQ08), 196 customers mapped to a resigned rep (DQ09), 177 `ontime_delivery` mismatches (DQ20). Every DQ issue maps to named tests: see the [test coverage table](docs/data_issues.md#test-coverage) in `docs/data_issues.md`.
+`dbt build` runs 185 tests on the 13 staging models (2026-11-28): **182 pass, 3 warn, 0 error**. The 3 warnings document known issues at their exact count: 547 post-resign sales (DQ08), 196 customers mapped to a resigned rep (DQ09), 177 `ontime_delivery` mismatches (DQ20). DQ01–DQ21 map to named tests: see the [test coverage table](docs/data_issues.md#test-coverage) in `docs/data_issues.md`. DQ22 and DQ23 are findings, checked by the scripts in [`sql/profiling/`](sql/profiling/).
 
 The full `dbt build`, Silver and Gold together, runs 382 tests (2026-12-10): **379 pass, 3 warn, 0 error**. The warnings are the same 3.
 
@@ -317,6 +317,31 @@ powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Lin
 
 ## VI. Power BI Dashboard
 ### A. Gold Tables and KPI Definitions
+
+- **Tables:** Power BI imports the three marts and `dim_date` from schema `dwh`: `mart_sales_monthly` (Page 1), `mart_sales_vs_target` (Page 2), `mart_distributor_performance` (Page 3). Each mart joins `dim_date` on `month_key` → `date_key`; the marts do not join to each other. Mart grains and rules: [`gold_layer.md`](docs/gold_layer.md#marts).
+- **Login:** the read-only role `powerbi_reader` (`SELECT` on schema `dwh` only), in Import mode. Setup and connection: [`setup.md`](docs/setup.md#4-postgresql-setup), step 6.
+- **Ratio of sums:** every rate below is a DAX measure that divides two sums. The row-level `*_pct` columns in the marts are never averaged.
+- **Report decisions:** default plan scenario, colour bands, inactive distributors, default period, Sales Supervisors: [A-PBI-01 to A-PBI-05](docs/assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page).
+- **Expected values:** [`pbi_expected_values.sql`](vietdist_dbt/analyses/pbi_expected_values.sql) returns, in one result set, the value every card and total must show for the full year and for July 2024. Section VI.B compares the report with it.
+
+| Page | KPI | Formula | Mart columns | Rule |
+|---|---|---|---|---|
+| 1 Sales | Net revenue | Σ `net_revenue` | `net_revenue` | After discount, before returns; includes the 547 post-resign lines ([A-BR1-01](docs/assumptions_log.md#a-br1-01--region-and-mom--in-mart_sales_monthly)). Region = the selling rep's SCD2 region on the order date |
+| 1 Sales | Margin % | Σ `margin_amount` / Σ `net_revenue` | `margin_amount`, `net_revenue` | Margin = net − quantity × cost price (today's cost price for the whole year) |
+| 1 Sales | MoM % | Σ `net_revenue` / Σ `prev_month_net_revenue` − 1, for the last month of the selection | `net_revenue`, `prev_month_net_revenue` | Dense month grid, so it is correct at any level (A-BR1-01); full year = December vs November ([A-PBI-04](docs/assumptions_log.md#a-pbi-04--default-period-and-month-over-month-)) |
+| 1 Sales | Order lines | Σ `order_lines` | `order_lines` | Sales order lines (`order_id` + `product_id`) |
+| 2 Target | Target revenue | Σ `target_revenue` for one plan scenario | `plan_scenario`, `target_revenue` | Default scenario `latest`; never sum both scenarios ([A-PBI-01](docs/assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page)) |
+| 2 Target | Actual revenue | Σ `actual_revenue` | `actual_revenue` | Credited to the selling rep; post-resign sales excluded ([A-BR2-02](docs/assumptions_log.md#a-br2-02--post-resign-sales-and-targets)) |
+| 2 Target | Achievement % | Σ `actual_revenue` / Σ `target_revenue`; blank if more than one scenario is selected | `actual_revenue`, `target_revenue`, `plan_scenario` | Colour bands ≥ 100 % / 70–< 100 % / < 70 % ([A-PBI-02](docs/assumptions_log.md#a-pbi-02--achievement-colour-bands)) |
+| 2 Target | Revenue gap | Σ `actual_revenue` − Σ `target_revenue` | `actual_revenue`, `target_revenue` | Negative = below target |
+| 2 Target | Post-resign revenue | Σ `post_resign_revenue` | `post_resign_revenue` | Shown on its own card, not credited to any target (A-BR2-02) |
+| 2 Target | v1 achievement % | Achievement % on `plan_scenario = 'v1'` rows | `actual_revenue`, `target_revenue`, `plan_scenario` | Not from `target_revenue_v1` on `latest` rows, which misses the resigned reps' v1 H2 targets (A-PBI-01) |
+| 2 Target | Delta vs v1 (points) | Achievement % (`latest`) − v1 achievement % | as above | Effect of the H2 re-plan (v2) |
+| 2 Target | New customers, actual vs target | Σ `actual_new_customers` and Σ `target_new_customers`, side by side | `actual_new_customers`, `target_new_customers` | Actual by `join_date`; **no %** because the target is not plausible ([A-BR2-01](docs/assumptions_log.md#a-br2-01--new-customer-actual), DQ21). `UNKNOWN` rows = new customers who never ordered |
+| 3 Distributor | Fill rate | Σ `qty_delivered` / Σ `qty_ordered` | `qty_delivered`, `qty_ordered` | Cancelled lines excluded ([A-DQ20](docs/assumptions_log.md#a-dq20--distributor-fill-rate-and-on-time-kpis)); active distributors only ([A-PBI-03](docs/assumptions_log.md#a-pbi-03--inactive-distributors-on-the-service-page)) |
+| 3 Distributor | On-time % | Σ `on_time_lines` / Σ `service_lines` | `on_time_lines`, `service_lines` | On-time recomputed from the dates; cancelled lines excluded (A-DQ20) |
+| 3 Distributor | Average delay days | Σ `delay_days_sum` / Σ `service_lines` | `delay_days_sum`, `service_lines` | Signed: negative = delivered early |
+| 3 Distributor | Cancelled lines | Σ `cancelled_lines` | `cancelled_lines` | Counted on their own, never in the rates |
 ### B. Report Pages and Screenshots
 ### C. Key Findings
 

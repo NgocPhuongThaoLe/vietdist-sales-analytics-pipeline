@@ -1,6 +1,6 @@
 # Setup
 
-How to set up VietDist locally: tools, repository layout, environment variables, PostgreSQL in Docker, dbt connection and source files. The short version is the **Quick start** in the [README](../README.md#quick-start); this guide explains each step.
+How to set up VietDist locally: tools, repository layout, environment variables, PostgreSQL in Docker, dbt connection and source files. The short version is the [Setup section of the README](../README.md#ii-setup); this guide explains each step.
 
 All commands run from the project root unless stated otherwise. dbt commands run from `vietdist_dbt/`. Commands are shown for Windows PowerShell, with macOS/Linux alternatives.
 
@@ -68,7 +68,8 @@ vietdist-sales-analytics-pipeline/
 │
 ├── docker/
 │   └── postgres/
-│       └── init_db.sql             # Schemas raw, staging, dwh, snapshots + raw.ingest_log (single definition)
+│       ├── init_db.sql             # Schemas raw, staging, dwh, snapshots + raw.ingest_log + role powerbi_reader (single definition)
+│       └── init_powerbi_reader.sh  # Sets the powerbi_reader password from POWERBI_PASSWORD (.env)
 │
 ├── loaders/                        # Layer 1 – Extract & Load (Python)
 │   ├── config.py                   # Reads .env; SOURCES registry: file → sheet(s) → raw table
@@ -116,7 +117,7 @@ vietdist-sales-analytics-pipeline/
 │   ├── assumptions_log.md          # Business rules chosen where the data allows more than one reading
 │   ├── data_sources.md             # Source files, volume, scope, column types
 │   ├── setup.md                    # This guide
-│   └── CHANGELOG.md                # Version history
+│   └── changelog.md                # Version history
 │
 ├── images/                         # Architecture and data flow diagrams used in the README
 │
@@ -155,6 +156,8 @@ POSTGRES_PORT=5433
 POSTGRES_DB=vietdist
 POSTGRES_USER=vietdist_admin
 POSTGRES_PASSWORD=change_me_please
+# Read-only login for Power BI (role powerbi_reader: SELECT on schema dwh only)
+POWERBI_PASSWORD=change_me_too
 
 # Optional: a full SQLAlchemy URL overrides the POSTGRES_* values for the loaders (CI / Airflow)
 # DATABASE_URL=postgresql+psycopg2://vietdist_admin:change_me_please@127.0.0.1:5433/vietdist
@@ -175,6 +178,7 @@ DBT_THREADS=4
 | `POSTGRES_PORT` | Host port mapped to the container (`docker-compose.yml` reads it). `5433` avoids a clash with a locally installed Postgres on `5432` (check with `Get-Service *postgres*` on Windows) | `5433` |
 | `POSTGRES_DB` | Database name | `vietdist` |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | Admin user created when the container starts **for the first time** | – |
+| `POWERBI_PASSWORD` | Password of the read-only role `powerbi_reader` used by Power BI ([section 4.6](#4-postgresql-setup)). If it is empty, the role exists but cannot log in | – |
 | `DATABASE_URL` | Optional. Full SQLAlchemy URL; if set, the loaders use it instead of the `POSTGRES_*` values | not set |
 | `RAW_DATA_DIR` | Folder the loaders read source files from, relative to the project root | `data/raw` |
 | `DBT_TARGET` | dbt target (output) to use | `dev` |
@@ -260,7 +264,7 @@ Docker Compose fills in `${...}` from the `.env` file in the project root automa
 
 **2. `docker/postgres/init_db.sql`** creates the schemas `raw`, `staging`, `dwh` and `snapshots`, and the table `raw.ingest_log` (columns: see *Ingestion Log* in the [README Bronze section](../README.md#ingestion-log)). It is the only place these are defined. Every statement uses `IF NOT EXISTS`, and the loader runs the same file before each load, so an existing database picks up changes without a reset.
 
-A read-only role for Power BI is planned for the Gold layer.
+The same file creates the read-only role `powerbi_reader` (see step 6). Docker then runs [`init_powerbi_reader.sh`](../docker/postgres/init_powerbi_reader.sh), which sets the role's password from `POWERBI_PASSWORD`, so the password is never in a committed file.
 
 **3. Start the database and check it is healthy:**
 
@@ -287,9 +291,52 @@ dbt debug                                  # should end with "All checks passed!
 | Host | `127.0.0.1` |
 | Port | value of `POSTGRES_PORT` (default `5433`) |
 | Database | `vietdist` |
-| User | `vietdist_admin` (full access) |
+| User | `vietdist_admin` (full access) or `powerbi_reader` (read-only, schema `dwh`) |
 
 In DBeaver, create the connection via **Database → New Database Connection → PostgreSQL** (not via *Edit Driver*, which changes the driver for every connection).
+
+**6. Read-only role for Power BI**
+
+Power BI connects as `powerbi_reader`, not as the admin user, so the report can only read the Gold tables.
+
+| What | How it is set up |
+|---|---|
+| Role `powerbi_reader` (LOGIN) | `init_db.sql`, with an `IF NOT EXISTS` check, so the file stays safe to repeat |
+| `USAGE` on schema `dwh` | `init_db.sql`. It is granted again on every load, because `rebuild_all` drops and recreates the schema |
+| `SELECT` on every `dwh` table | dbt `+grants` in [`dbt_project.yml`](../vietdist_dbt/dbt_project.yml): dbt drops and recreates the tables on each build and grants `SELECT` again after each one |
+| No access to `raw`, `staging`, `seeds` | No grant on those schemas |
+| Read-only sessions | `ALTER ROLE powerbi_reader SET default_transaction_read_only = on`; even without it, the role has no `INSERT`, `UPDATE`, `DELETE` or `CREATE` right |
+| Password | `init_powerbi_reader.sh`, from `POWERBI_PASSWORD` in `.env` |
+
+On a **new** volume this happens by itself on the first `docker compose up -d`. On a database that **already exists**, Docker does not run the init scripts again. Run these once from the project root (the data is kept):
+
+```powershell
+# 1. Add POWERBI_PASSWORD=<password> to .env (no spaces, quotes, # or $)
+# 2. Recreate the container so it gets the new variable and the new script
+docker compose up -d
+# 3. Create the role and the grants (the loader also does this before every load)
+docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U $POSTGRES_USER -d $POSTGRES_DB -f /docker-entrypoint-initdb.d/init_db.sql'
+# 4. Set the password
+docker compose exec -T postgres sh /docker-entrypoint-initdb.d/init_powerbi_reader.sh
+# 5. Log in as powerbi_reader over TCP, so the password is checked
+"select count(*) from dwh.mart_sales_monthly;" | docker compose exec -T postgres sh -c 'PGPASSWORD=$POWERBI_PASSWORD psql -X -h 127.0.0.1 -U powerbi_reader -d $POSTGRES_DB'
+```
+
+Step 5 should print `9936`. To change the password later, edit `.env`, then repeat steps 2 and 4.
+
+**Connect from Power BI Desktop:** *Get data → PostgreSQL database*.
+
+| Setting | Value |
+|---|---|
+| Server | `127.0.0.1:5433` (the value of `POSTGRES_PORT`) |
+| Database | `vietdist` |
+| Data connectivity mode | **Import** (the marts have 9,936 + 2,622 + 1,656 rows) |
+| Credentials | *Database* tab: user `powerbi_reader`, password from `POWERBI_PASSWORD` |
+| Tables (Navigator, schema `dwh`) | `mart_sales_monthly`, `mart_sales_vs_target`, `mart_distributor_performance`, `dim_date` |
+
+The PostgreSQL container has no SSL certificate, so Power BI asks whether to connect without encryption: choose **OK**. This is acceptable for a local database on `127.0.0.1` only.
+
+The values every card on the report must show are in [`vietdist_dbt/analyses/pbi_expected_values.sql`](../vietdist_dbt/analyses/pbi_expected_values.sql) (README [§VI.A](../README.md#a-gold-tables-and-kpi-definitions)).
 
 **Useful commands:**
 
@@ -346,3 +393,6 @@ The 10 files, the sheets loaded from each and the raw table each one goes to are
 | `Connection refused` | Container not running, or port in `.env` ≠ port in use | `docker compose ps`; use the host port shown under PORTS |
 | `password authentication failed` | Another Postgres on the same port, or the password in `.env` changed after the first start | Use `127.0.0.1` and a free port (e.g. `5433`); reset with `docker compose exec postgres psql -U vietdist_admin -d vietdist -c "ALTER USER vietdist_admin PASSWORD '<new>';"` or `docker compose down -v` |
 | `env_var ... is not set` in dbt | `.env` not loaded in this terminal | Run `. .\scripts\load_env.ps1` from the project root |
+| `role "powerbi_reader" does not exist` during `dbt build` | The database was created before v0.4.1 and the loader has not run since | Run step 3 of [section 4.6](#4-postgresql-setup), or `python loaders/run_all.py` |
+| Power BI: `password authentication failed for user "powerbi_reader"` | No password set yet, or `.env` changed after step 4 | Repeat steps 2 and 4 of [section 4.6](#4-postgresql-setup) |
+| Power BI: `permission denied for table ...` | The table was built before the grants existed | `dbt build` (dbt grants `SELECT` again), or step 3 of section 4.6 |
