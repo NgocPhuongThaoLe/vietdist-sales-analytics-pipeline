@@ -343,6 +343,16 @@ powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Lin
 | 3 Distributor | Average delay days | Σ `delay_days_sum` / Σ `service_lines` | `delay_days_sum`, `service_lines` | Signed: negative = delivered early |
 | 3 Distributor | Cancelled lines | Σ `cancelled_lines` | `cancelled_lines` | Counted on their own, never in the rates |
 ### B. Report Pages and Screenshots
+
+- Three pages, one per business requirement (BR1 sales, BR2 sales vs target, BR3 distributor service). The stakeholder analysis is in [`power_bi_design_thinking.md`](docs/power_bi_design_thinking.md); the page plan and the question → visual → check map are in [`power_bi_layer.md`](docs/power_bi_layer.md).
+- Data model: three marts and `dim_date` (Import, read-only login), one relationship per mart to `dim_date`, 21 DAX measures in display folders by page. Saved as a Power BI Project (`power_bi/`), so the model and measures are text files under version control.
+
+![Navigator: the read-only login sees only the 13 tables of schema dwh](../images/vietdist_pbi_navigator_readonly.png)
+
+![Model view: three marts, each joined to dim_date (many-to-one, single direction)](../images/vietdist_pbi_model.png)
+
+![Measures: 21 DAX measures in display folders by page](../images/vietdist_pbi_measures.png)
+  
 ### C. Key Findings
 
 ## VII. Known Limitations and Next Steps
