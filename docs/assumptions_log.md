@@ -24,6 +24,7 @@ Business rules chosen where the source data allows more than one reading. Each e
 | A-PBI-03 | Power BI: inactive distributors only in their own list, not in the service visuals | Decided | 2026-12-10 |
 | A-PBI-04 | Power BI: default period = full year; MoM % = last month of the selection | Decided | 2026-12-10 |
 | A-PBI-05 | Power BI: Sales Supervisors in totals, but apart from the rep table and colour bands | Decided | 2026-12-10 |
+| A-PBI-06 | Power BI: distributor table sorted by on-time %, not fill rate | Decided | 2026-12-11 |
 
 ---
 
@@ -466,3 +467,17 @@ Without the 9 Sales Supervisors (A-PBI-05, DQ22): 102 reps, 12 green, 14 amber, 
 - It uses the existing `position` column of `mart_sales_vs_target` (`position = 'Sales Supervisor'`), taken from the employee's current row in `dim_employees`, so no model change is needed.
 
 **Where it is applied:** Page 2 filters and the supervisors' table (Step 4).
+
+
+
+---
+
+## A-PBI-06 – Sort order of the distributor table
+
+**Issue:** the plan sorted the Page 3 distributor table by worst fill rate. On the full data, fill rate is almost flat across distributors (lowest 83.08 %, all distributors 84.82 %), while on-time delivery is 40.64 %.
+
+**Status:** Decided 2026-12-11.
+
+**Decision:** the table is sorted by On-time % ascending (worst first). Fill rate stays as a column and in the scatter chart, so a distributor with a low fill rate is still visible.
+
+**Where it is applied:** Page 3 distributor table (Step 4).
