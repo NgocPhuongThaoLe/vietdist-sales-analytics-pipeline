@@ -1,7 +1,7 @@
 # Power BI Layer – Page Structure Plan
 
 Three report pages, one per business requirement, designed from the stakeholder analysis in
-[`dashboard_design_thinking.md`](dashboard_design_thinking.md). Each page reads one Gold mart plus `dim_date`
+[`power_bi_design_thinking.md`](power_bi_design_thinking.md). Each page reads one Gold mart plus `dim_date`
 (Import mode, read-only login `powerbi_reader`). Every rate is a DAX measure that divides two sums, and every
 card is checked against [`pbi_expected_values.sql`](../vietdist_dbt/analyses/pbi_expected_values.sql).
 KPI definitions: [README §VI.A](../README.md#a-gold-tables-and-kpi-definitions). Report decisions:
@@ -15,6 +15,12 @@ KPI definitions: [README §VI.A](../README.md#a-gold-tables-and-kpi-definitions)
 - **Relationships:** each mart `month_key` → `dim_date[date_key]`, many-to-one, single direction. The marts do not join to each other.
 - **Hidden from report view:** keys (`month_key`, `date_key`, `*_sk`), row-level rates (`*_pct`, averages), the marts' own date columns, and Vietnamese labels that have an `*_en` twin.
 - **`dim_date`** is marked as the date table; `month_name` is sorted by `month_num`, `day_name` by `day_of_week`.
+
+![Navigator: the read-only login sees only the 13 tables of schema dwh](../images/vietdist_pbi_navigator_readonly.png)
+
+![Model view: three marts, each joined to dim_date (many-to-one, single direction)](../images/vietdist_pbi_model.png)
+
+![Measures: 21 DAX measures in display folders by page](../images/vietdist_pbi_measures.png)
 
 ## 2. Design rules for all pages
 
@@ -45,4 +51,102 @@ KPI definitions: [README §VI.A](../README.md#a-gold-tables-and-kpi-definitions)
 | BR2 | What did the H2 re-plan change? | P2 column chart v1 vs latest; rep table columns | Target Revenue v1, Target Change vs v1, v1 Achievement %, Achievement Delta pp | A-PBI-01, A-DQ18 | P2-01 (v1 row), P2-06, P2-09 |
 | BR2 | Are we winning new customers? | P2 two cards, no % | New Customers Actual, New Customers Target | A-BR2-01, DQ21 | P2-07, P2-08 |
 | BR3 | Full deliveries? | P3 card, line, table, scatter | Fill Rate | A-DQ20, A-PBI-03 | P3-01 |
-| BR3 | On-time deliveries? | P3 cards, line, table, scatter | On-time %, Avg Delay Days | A-DQ20,
+| BR3 | On-time deliveries? | P3 cards, line, table, scatter | On-time %, Avg Delay Days | A-DQ20, A-PBI-06 | P3-02, P3-03 |
+| BR3 | How much is cancelled? | P3 card, table | Cancelled Lines | A-DQ20 | P3-04 |
+| BR3 | Which distributors? | P3 table, inactive list | all P3 measures | A-PBI-03, A-PBI-06 | P3-05 – P3-07 |
+
+---
+
+## 4. Page 1 – BR1 · Sales performance
+
+**Question:** How much do we sell, where, through which channel, which products, and is it growing?
+**Audience:** Sales Director, Finance. **Source:** `mart_sales_monthly`.
+
+```
+┌ BR1 · Sales performance — How much do we sell, where, through which channel, which products, and is it growing? ┐
+[Month ▼] [Region ▼] [Channel ▼] [Category ▼]
+┌ Net Revenue ┐ ┌ Margin % ┐ ┌ MoM % (Dec 2024) ┐ ┌ Order Lines ┐
+┌──────── ② Is it growing? Net revenue by month ────────┐ ┌ ③ Where? by region ┐
+│                                                         │ ├ ④ Which channel?   ┤
+└─────────────────────────────────────────────────────────┘ └────────────────────┘
+┌──────────── ⑤ Which products? Category → product (Net Revenue, Margin %, MoM %) ────────────┐
+```
+
+| # | Visual | Fields / measures | Settings |
+|---|---|---|---|
+| ① | 4 cards | Net Revenue, Margin %, MoM % (label from MoM Month), Order Lines | Subtitle on Net Revenue: "net of discounts, before returns" |
+| ② | Line chart | X `dim_date[month_name]`, Y Net Revenue | Data labels off; markers on |
+| ③ | Bar chart | `region_en`, Net Revenue | Sorted descending |
+| ④ | Bar chart | `channel`, Net Revenue | Sorted descending |
+| ⑤ | Matrix | Rows `category_en` → `product_name`; values Net Revenue, Margin %, MoM % | Collapsed to category by default; Top N filter for Top / Bottom 10 products |
+
+**Filters:** slicers for month (synced), `region_en`, `channel`, `category_en`. No hidden filters.
+**Interactions:** clicking a region or channel bar cross-filters the line, the matrix and the cards.
+**Checks:** P1-01 – P1-05 (full year and July 2024).
+
+---
+
+## 5. Page 2 – BR2 · Sales vs target
+
+**Question:** Did each rep hit the target? What did the H2 re-plan change?
+**Audience:** Sales Director, Area Managers, Sales Supervisors. **Source:** `mart_sales_vs_target`.
+
+```
+┌ BR2 · Sales vs target — Did each rep hit the target? What did the H2 re-plan change? ┐
+[Scenario: latest ▼ single] [Month ▼] [Region ▼]
+┌ Target ┐ ┌ Actual ┐ ┌ Achievement % ┐ ┌ Gap ┐ ┌ Post-resign (not credited) ┐
+┌ ② Achievement by region ┐ ┌ ③ by team ┐ ┌ ④ What did the re-plan change? Target v1 vs latest by month ┐
+┌──────────── ⑤ Did each rep hit it? Rep table (colour bands) ────────────┐ ┌ ⑥ New customers ┐
+│                                                                          │ ├ ⑦ Supervisors   ┤
+└──────────────────────────────────────────────────────────────────────────┘ └─────────────────┘
+```
+
+| # | Visual | Fields / measures | Visual-level filter | Settings |
+|---|---|---|---|---|
+| ① | 5 cards | Target Revenue, Actual Revenue, Achievement %, Revenue Gap, Post-resign Revenue | none (all employees, A-PBI-05) | Blank if no single scenario |
+| ② | Bar chart | `region_en`, Achievement % | `position` ≠ Sales Supervisor | Bar colour by band (A-PBI-02) |
+| ③ | Bar chart | team, Achievement % | `position` ≠ Sales Supervisor | Bar colour by band |
+| ④ | Clustered column | X `dim_date[month_name]`; Target Revenue v1, Target Revenue | none | Shows the total is unchanged in H2 |
+| ⑤ | Table | `full_name`, `region_en`, team, Target Revenue, Actual Revenue, Achievement %, v1 Achievement %, Achievement Delta pp, Target Change vs v1 | `position` ≠ Sales Supervisor | Sorted by Achievement % ascending; background colour on Achievement % by band |
+| ⑥ | 2 cards side by side | New Customers Actual, New Customers Target | none | No %; note: "Target not reachable with 2,000 customers (DQ21). UNKNOWN = new customers with no order." |
+| ⑦ | Table | `full_name`, `region_en`, Target Revenue, Actual Revenue | `position` = Sales Supervisor | Note: "Supervisors have targets but no mapped customers (DQ22)." |
+
+**Filters:** plan scenario slicer (single select, default `latest`); month (synced); `region_en`.
+**Interactions:** clicking a region bar filters the rep table; the cards keep showing the company total for the selected region.
+**Checks:** P2-01 – P2-16; full year, `latest`: Target Revenue v1 = 279,998,400,000 and Target Change vs v1 = −1,600,000.
+
+---
+
+## 6. Page 3 – BR3 · Distributor service
+
+**Question:** Which distributors get full, on-time deliveries?
+**Audience:** Distribution / Supply Chain Manager, Sales Director. **Source:** `mart_distributor_performance`.
+
+```
+┌ BR3 · Distributor service — Which distributors get full, on-time deliveries? ┐
+[Month ▼] [Region ▼] [Tier ▼]
+┌ Fill Rate ┐ ┌ On-time % ┐ ┌ Avg Delay Days ┐ ┌ Cancelled Lines ┐
+┌──── ② Is service improving? Fill rate & on-time % by month ────┐ ┌ ③ Full vs on time (scatter) ┐
+┌──────────── ④ Which distributors deliver late? (worst on-time first) ────────────┐ ┌ ⑤ Inactive (13) ┐
+```
+
+| # | Visual | Fields / measures | Visual-level filter | Settings |
+|---|---|---|---|---|
+| ① | 4 cards | Fill Rate, On-time %, Avg Delay Days, Cancelled Lines | `is_inactive` = false | – |
+| ② | Line chart | X `dim_date[month_name]`; Fill Rate, On-time % | `is_inactive` = false | Two lines, one axis (both %) |
+| ③ | Scatter | Details `distributor_name`; X Fill Rate, Y On-time % | `is_inactive` = false | Tooltip: tier, region, Cancelled Lines |
+| ④ | Table | `distributor_name`, tier, region, On-time %, Fill Rate, Avg Delay Days, Cancelled Lines | `is_inactive` = false | Sorted by On-time % ascending (A-PBI-06) |
+| ⑤ | Table | `distributor_id`, `distributor_name`, tier, region | `is_inactive` = true | Note: "No orders in 2024 (A-BR3-01)." |
+
+**Filters:** month (synced); region; tier. No page-level filter, because it would also hide visual ⑤.
+**Interactions:** clicking a point in the scatter highlights the distributor in the table.
+**Checks:** P3-01 – P3-07; a check for the worst on-time distributor (first row of ④) is added in Step 4.
+
+---
+
+## 7. Not covered
+
+- No year-over-year comparison: the data covers one year, so growth is month over month.
+- Net revenue is before returns; returns are BR4 (planned for v1.2.0).
+- Why reps differ (customers per rep, DQ22, DQ23) is not in the marts; see the findings in README §VI.C and
+  the scripts in `sql/profiling/`.
