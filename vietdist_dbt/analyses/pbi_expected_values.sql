@@ -174,7 +174,7 @@ p3_distributors as (
 
 ),
 
--- first row of the distributor table (sorted by worst fill rate, full year)
+-- worst fill rate, active distributors, full year (the table is sorted by on-time %, see p3_worst_on_time)
 p3_worst as (
 
     select
@@ -184,6 +184,20 @@ p3_worst as (
     where not is_inactive
     group by distributor_id
     order by fill_rate_pct, distributor_id
+    limit 1
+
+),
+
+-- first row of the distributor table: worst on-time %, active distributors, full year (A-PBI-06)
+p3_worst_on_time as (
+
+    select
+        distributor_id,
+        round(100.0 * sum(on_time_lines) / nullif(sum(service_lines), 0), 2) as on_time_pct
+    from {{ ref('mart_distributor_performance') }}
+    where not is_inactive
+    group by distributor_id
+    order by on_time_pct, distributor_id
     limit 1
 
 ),
@@ -304,10 +318,15 @@ checks as (
            inactive_distributors, 'distributors', 'is_inactive = true (A-BR3-01)'
     from p3_distributors
     union all
-    select 'P3-07', 'Page 3 Distributor', 'Table, first row', 'Worst fill rate: ' || distributor_id,
+    select 'P3-07', 'Page 3 Distributor', 'Table, sorted by fill rate', 'Worst fill rate: ' || distributor_id,
            (select period from periods where is_full_year), null,
            fill_rate_pct, '%', 'sorted by fill rate ascending'
     from p3_worst
+    union all
+    select 'P3-08', 'Page 3 Distributor', 'Table, first row', 'Worst on-time %: ' || distributor_id,
+           (select period from periods where is_full_year), null,
+           on_time_pct, '%', 'SUM(on_time_lines) / SUM(service_lines), sorted ascending (A-PBI-06)'
+    from p3_worst_on_time
 
 )
 
