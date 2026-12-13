@@ -109,7 +109,10 @@ vietdist-sales-analytics-pipeline/
 │   ├── load_env.sh                 # Loads .env into the shell (macOS/Linux)
 │   └── load_env.ps1                # Loads .env into the shell (Windows PowerShell)
 │
-├── power_bi/                       # (planned) vietdist_report.pbix, 3 report pages from schema dwh
+├── power_bi/                       # Power BI Project (PBIP), Import from schema dwh
+│   ├── vietdist dashboard.pbip     # Open this file in Power BI Desktop
+│   ├── vietdist dashboard.SemanticModel/  # Tables, relationships, 43 DAX measures (TMDL)
+│   └── vietdist dashboard.Report/  # 4 pages: 3 BR pages + insights (.pbi/ cache git-ignored)
 │
 ├── docs/
 │   ├── data_issues.md              # Known data issues: count, evidence, Silver handling, dbt tests, coverage
