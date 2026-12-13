@@ -16,10 +16,10 @@ Power BI Desktop connects to the Gold layer to report on sales performance and d
 | 3. Bronze | Load 10 sources into 11 raw tables; hash check, `raw.ingest_log` |  Done | 0.1.4 – 0.2.1 |
 | 4. Silver | 20 data issues profiled and verified; 13 dbt staging models, 185 tests (182 pass, 3 warn, 0 error); rows and net revenue reconcile to raw | Done | 0.2.2 – 0.3.0 |
 | 5. Gold | 5 dims (SCD2 `dim_employees`), 4 facts, 1 bridge, 3 marts; full rebuild runs 382 tests (379 pass, 3 warn, 0 error); facts and marts reconcile to raw | Done | 0.3.2 – 0.4.0 |
-| 6. Power BI | 3 core report pages (sales, sales vs target, distributor service); read-only login, KPI definitions and expected values done | In progress | 0.4.1 – 1.0.0 |
+| 6. Power BI | 3 BR pages (sales, sales vs target, distributor service) + an insights page; 43 DAX measures; read-only login; card values validated against [`pbi_expected_values.sql`](vietdist_dbt/analyses/pbi_expected_values.sql) | In progress | 0.4.1 – 1.0.0 |
 
 
-Current version: **0.4.1**. Full history: [`docs/changelog.md`](docs/changelog.md).
+Current version: **0.4.2**. Full history: [`docs/changelog.md`](docs/changelog.md).
 
 
 ## I. Design
@@ -176,6 +176,7 @@ vietdist-sales-analytics-pipeline/
 │   └── analyses/      # Example queries, one per business requirement (BR1–BR3)
 ├── scripts/           # load_env (.env → terminal), rebuild_all (full rebuild), each .ps1 / .sh
 ├── sql/profiling/     # SQL checks behind the data issues
+├── power_bi/          # Power BI Project (PBIP): 4 pages, 43 DAX measures
 ├── notebooks/         # Source exploration
 └── docs/              # Setup guide, data sources, data issues, assumptions, changelog
 ```
@@ -344,23 +345,32 @@ powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Lin
 | 3 Distributor | Cancelled lines | Σ `cancelled_lines` | `cancelled_lines` | Counted on their own, never in the rates |
 ### B. Report Pages and Screenshots
 
-- Three pages, one per business requirement (BR1 sales, BR2 sales vs target, BR3 distributor service). The stakeholder analysis is in [`power_bi_design_thinking.md`](docs/power_bi_design_thinking.md); the page plan and the question → visual → check map are in [`power_bi_layer.md`](docs/power_bi_layer.md).
-- Data model: three marts and `dim_date` (Import, read-only login), one relationship per mart to `dim_date`, 21 DAX measures in display folders by page. Saved as a Power BI Project (`power_bi/`), so the model and measures are text files under version control.
+- Three BR pages, one per business requirement (BR1 sales, BR2 sales vs target, BR3 distributor service), plus an insights page with the key findings and recommendations (section C). The stakeholder analysis is in [`power_bi_design_thinking.md`](docs/power_bi_design_thinking.md); the page plan and the question → visual → check map are in [`power_bi_layer.md`](docs/power_bi_layer.md).
+- Data model: three marts and `dim_date` (Import, read-only login), one relationship per mart to `dim_date`, 43 DAX measures (21 KPI measures + 22 helper / VND bn measures) in display folders by page. Saved as a Power BI Project (`power_bi/`), so the model and measures are text files under version control.
 
-![Navigator: the read-only login sees only the 13 tables of schema dwh](../images/vietdist_pbi_navigator_readonly.png)
+![Navigator: the read-only login sees only the 13 tables of schema dwh](images/vietdist_pbi_navigator_readonly.png)
 
-![Model view: three marts, each joined to dim_date (many-to-one, single direction)](../images/vietdist_pbi_model.png)
+![Model view: three marts, each joined to dim_date (many-to-one, single direction)](images/vietdist_pbi_model.png)
 
-![Measures: 21 DAX measures in display folders by page](../images/vietdist_pbi_measures.png)
-  
+![Measures: 21 DAX measures in display folders by page](images/vietdist_pbi_measures.png)
+
 ### C. Key Findings
 
-## VII. Known Limitations and Next Steps
+Full year 2024, from Page 4 of the report.
+
+- **56.5 % of the revenue target was achieved:** credited actual 158.2 bn VND vs latest target 280.0 bn; the H2 re-plan moved resigned reps' targets to other reps, so the total target stayed almost the same (−1.6 m VND).
+  → Re-base 2025 targets on each rep's customer base and sales trend, not a flat split.
+- **11 vs 37 customers per rep, South vs Central:** each South rep carries 77 % of a Central rep's target with a third of the customers; South reaches 40.6 %, Central 125.2 % (supervisors excluded).
+  → Rebalance customer portfolios or set regional targets from customers per rep.
+- **24.2 bn of target sits on 9 supervisors:** they get rep-sized targets but no mapped customers (DQ22) and sold 0.54 bn (2.2 %).
+  → Remove supervisor targets from rep quotas, or map customers to them.
+- **59.6 % of revenue comes from the top 10 % of customers:** one customer (CUS00573) is 76 % of rep EMP1041's sales (DQ23).
+  → Run a key-account plan and track concentration risk per rep.
+- **40.6 % of distributor lines arrive on time:** fill rate is steady at 84.8 %, but average delay is 0.97 days and 1,740 lines were cancelled.
+  → Agree a delivery-date SLA with distributors and review the worst on-time list monthly.
+- **34.7 % margin on 159.0 bn VND net revenue:** December grew 36.1 % month over month; July fell 22.6 %, the month of the H2 re-plan and the transfers.
+  → Investigate the July dip before planning H2 2025 promotions.
 
 ## VIII. References and Supporting Documentation
-
-### A. Project References
-
-### B. Data Dictionary
 
 ### C. Assumptions Log
