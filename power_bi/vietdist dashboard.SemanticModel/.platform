@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "vietdist dashboard"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "a432612e-0f9c-456c-8f97-c152f41ea6b9"
+  }
+}

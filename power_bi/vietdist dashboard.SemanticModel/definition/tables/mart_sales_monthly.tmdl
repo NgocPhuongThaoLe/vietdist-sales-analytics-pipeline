@@ -1,0 +1,303 @@
+table mart_sales_monthly
+	lineageTag: ad5d249f-3c2a-4f0a-8be5-037e76230104
+
+	column sales_monthly_sk
+		dataType: string
+		isHidden
+		lineageTag: 1fcb05e6-ca95-4d13-9f88-a0981d72a14d
+		summarizeBy: none
+		sourceColumn: sales_monthly_sk
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_start
+		dataType: dateTime
+		isHidden
+		formatString: Long Date
+		lineageTag: 6e676a25-948f-4405-a440-9acb3dd8a2f8
+		summarizeBy: none
+		sourceColumn: month_start
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column month_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3492e0d5-d372-42f7-8697-eab177667aa6
+		summarizeBy: none
+		sourceColumn: month_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column year_num
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 057ed0d1-b34e-4949-a4bc-23dc0e4ad3ba
+		summarizeBy: sum
+		sourceColumn: year_num
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_num
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: edbe2135-e8fd-4712-87c5-1ddd9dfe5ad6
+		summarizeBy: sum
+		sourceColumn: month_num
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		isHidden
+		lineageTag: 812675d2-b95e-47cb-b734-51fa95f2f363
+		summarizeBy: none
+		sourceColumn: region
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column region_en
+		dataType: string
+		lineageTag: 0216af97-4f1c-4dc6-8d2d-bb727a3348e1
+		summarizeBy: none
+		sourceColumn: region_en
+
+		annotation SummarizationSetBy = Automatic
+
+	column channel
+		dataType: string
+		lineageTag: 16134c3b-3b1c-48af-8494-65655aafa3ed
+		summarizeBy: none
+		sourceColumn: channel
+
+		annotation SummarizationSetBy = Automatic
+
+	column product_sk
+		dataType: string
+		isHidden
+		lineageTag: 9ab59e58-3d44-46eb-921b-4c4a2e6dfe11
+		summarizeBy: none
+		sourceColumn: product_sk
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column product_id
+		dataType: string
+		lineageTag: 67afe357-05c6-4236-a6b2-6c2f6b1667af
+		summarizeBy: none
+		sourceColumn: product_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column product_name
+		dataType: string
+		lineageTag: bb36a686-402e-4fee-b1e8-8dc4df0777aa
+		summarizeBy: none
+		sourceColumn: product_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column category
+		dataType: string
+		isHidden
+		lineageTag: a054dcba-3bc8-4814-88c1-8f9effedbda5
+		summarizeBy: none
+		sourceColumn: category
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column category_en
+		dataType: string
+		lineageTag: 9fc7dbad-a803-49e4-ad26-021f76c7bf80
+		summarizeBy: none
+		sourceColumn: category_en
+
+		annotation SummarizationSetBy = Automatic
+
+	column sub_category
+		dataType: string
+		lineageTag: 7344d349-df67-4587-9c78-75a3943ae46d
+		summarizeBy: none
+		sourceColumn: sub_category
+
+		annotation SummarizationSetBy = Automatic
+
+	column order_lines
+		dataType: int64
+		formatString: 0
+		lineageTag: dfd0c753-9fc4-471f-9550-eba7ceef41e0
+		summarizeBy: sum
+		sourceColumn: order_lines
+
+		annotation SummarizationSetBy = Automatic
+
+	column quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: 16bc118d-551d-4e89-b18a-50f940fade70
+		summarizeBy: sum
+		sourceColumn: quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column gross_amount
+		dataType: double
+		lineageTag: ac3994ac-0071-45cc-8a95-c2744a177935
+		summarizeBy: sum
+		sourceColumn: gross_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column discount_amount
+		dataType: double
+		lineageTag: 2682eb36-9867-4639-b07f-3ff39ddaeb5d
+		summarizeBy: sum
+		sourceColumn: discount_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column net_revenue
+		dataType: double
+		lineageTag: 7c36d3ea-b395-4fea-acf2-06748ab6e26a
+		summarizeBy: sum
+		sourceColumn: net_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column cost_amount
+		dataType: double
+		lineageTag: 26baaf6c-02ff-44a1-95db-a100179e02b5
+		summarizeBy: sum
+		sourceColumn: cost_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column margin_amount
+		dataType: double
+		lineageTag: 4221e29b-14cb-4441-865d-ef6dc2fad312
+		summarizeBy: sum
+		sourceColumn: margin_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column post_resign_net_revenue
+		dataType: double
+		lineageTag: 6eabc864-d7a9-48f9-9d76-3ebb416d56ad
+		summarizeBy: sum
+		sourceColumn: post_resign_net_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column prev_month_net_revenue
+		dataType: double
+		lineageTag: 05ec9939-394a-41b9-94e4-791cbce534a2
+		summarizeBy: sum
+		sourceColumn: prev_month_net_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column prev_month_quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: a98ab55c-8774-46c4-9838-e3812078d700
+		summarizeBy: sum
+		sourceColumn: prev_month_quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column margin_pct
+		dataType: double
+		isHidden
+		lineageTag: 3ae1f809-cf02-48a6-b6f2-38434593e218
+		summarizeBy: sum
+		sourceColumn: margin_pct
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column net_revenue_mom_pct
+		dataType: double
+		isHidden
+		lineageTag: 207fcd11-67f3-4471-8543-16c332790783
+		summarizeBy: sum
+		sourceColumn: net_revenue_mom_pct
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column net_revenue_mom_change
+		dataType: double
+		lineageTag: 874d80b0-62d9-4cf1-a1d2-0890d4970088
+		summarizeBy: sum
+		sourceColumn: net_revenue_mom_change
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column has_sales
+		dataType: boolean
+		isHidden
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: f77889ec-e059-44cf-99c2-943a2dee61f6
+		summarizeBy: none
+		sourceColumn: has_sales
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition mart_sales_monthly = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5433", "vietdist"),
+				    dwh_mart_sales_monthly = Source{[Schema="dwh",Item="mart_sales_monthly"]}[Data]
+				in
+				    dwh_mart_sales_monthly
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

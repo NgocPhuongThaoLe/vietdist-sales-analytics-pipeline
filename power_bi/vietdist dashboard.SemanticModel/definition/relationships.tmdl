@@ -1,0 +1,12 @@
+relationship 7adb9027-701e-8822-3adc-b4b8d1b42ecd
+	fromColumn: mart_distributor_performance.month_key
+	toColumn: dim_date.date_key
+
+relationship c07f5cdf-443a-3549-1dd5-e66ef1793a86
+	fromColumn: mart_sales_monthly.month_key
+	toColumn: dim_date.date_key
+
+relationship 5099c54f-1480-1905-a712-57c1003b38b3
+	fromColumn: mart_sales_vs_target.month_key
+	toColumn: dim_date.date_key
+

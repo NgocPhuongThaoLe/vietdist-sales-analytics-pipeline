@@ -1,0 +1,86 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 899.56599216835173
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 587.70655270655254,
+            "y": 1362.3036701860228
+          },
+          "nodeIndex": "dim_date",
+          "nodeLineageTag": "f34f9954-2f2f-4093-a8c7-e8ad35be4e60",
+          "size": {
+            "height": 408.82352941176464,
+            "width": 234
+          },
+          "zIndex": 5
+        },
+        {
+          "location": {
+            "x": 588.88626182743826,
+            "y": 769.5701357466063
+          },
+          "nodeIndex": "mart_distributor_performance",
+          "nodeLineageTag": "5dd68cd3-7465-47d5-ade6-95a50042819b",
+          "size": {
+            "height": 430.76923076923077,
+            "width": 292.82352941176464
+          },
+          "zIndex": 4
+        },
+        {
+          "location": {
+            "x": 1093.0322675616794,
+            "y": 980.227023403494
+          },
+          "nodeIndex": "mart_sales_monthly",
+          "nodeLineageTag": "ad5d249f-3c2a-4f0a-8be5-037e76230104",
+          "size": {
+            "height": 802.136752136752,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 137.73573573573577,
+            "y": 941.00491894609547
+          },
+          "nodeIndex": "mart_sales_vs_target",
+          "nodeLineageTag": "3baa9da7-a3ad-437d-8a35-9f818126282a",
+          "size": {
+            "height": 904.84330484330485,
+            "width": 234
+          },
+          "zIndex": 3
+        },
+        {
+          "location": {
+            "x": 1239.2965318259437,
+            "y": 694.66242260359911
+          },
+          "nodeIndex": "_Measures",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 51,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

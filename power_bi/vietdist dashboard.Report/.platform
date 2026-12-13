@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "vietdist dashboard"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "ea3d9bb7-e5ae-4e93-8392-860c994e7af5"
+  }
+}

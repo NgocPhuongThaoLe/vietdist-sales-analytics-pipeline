@@ -1,0 +1,302 @@
+table _Measures
+	lineageTag: 6d8aaff6-4f48-43c2-9907-9f0741a1b64c
+
+	/// Net revenue in VND: after discount, before returns (A-BR1-01; returns are BR4).
+	measure 'Net Revenue' = SUM ( mart_sales_monthly[net_revenue] )
+		formatString: #,0
+		displayFolder: 1. Sales (BR1)\Revenue
+		lineageTag: 3e8a656b-d675-4267-a5d3-d0cc7f5b4534
+
+	/// Number of sales order lines.
+	measure 'Order Lines' = SUM ( mart_sales_monthly[order_lines] )
+		formatString: #,0
+		displayFolder: 1. Sales (BR1)\Revenue
+		lineageTag: 4965760d-9b64-46b4-8a5f-5c9f7bee780d
+
+	/// Margin in VND = net revenue - cost.
+	measure 'Margin Amount' = SUM ( mart_sales_monthly[margin_amount] )
+		formatString: #,0
+		displayFolder: 1. Sales (BR1)\Margin
+		lineageTag: fcff4ebd-7252-42b5-9e6b-5abc65a38b08
+
+	/// Margin / net revenue (ratio of sums).
+	measure 'Margin %' = DIVIDE ( [Margin Amount], [Net Revenue] )
+		formatString: 0.00%
+		displayFolder: 1. Sales (BR1)\Margin
+		lineageTag: 76555075-8b98-47e1-a682-1bc219050c3c
+
+	/// A-PBI-04: last month in the selection vs the month before (dense grid, A-BR1-01). Blank for the first month.
+	measure 'MoM %' =
+			VAR LastMonth = MAX ( mart_sales_monthly[month_start] )
+			VAR Curr = CALCULATE ( SUM ( mart_sales_monthly[net_revenue] ), mart_sales_monthly[month_start] = LastMonth )
+			VAR Prev = CALCULATE ( SUM ( mart_sales_monthly[prev_month_net_revenue] ), mart_sales_monthly[month_start] = LastMonth )
+			RETURN DIVIDE ( Curr - Prev, Prev )
+		formatString: +0.00%;-0.00%;0.00%
+		displayFolder: 1. Sales (BR1)\Growth
+		lineageTag: 4100d61f-10f0-46c4-a0aa-74587a3c546c
+
+	/// The month that MoM % compares (e.g. Dec 2024).
+	measure 'MoM Month' = FORMAT ( MAX ( mart_sales_monthly[month_start] ), "mmm yyyy" )
+		displayFolder: 1. Sales (BR1)\Growth
+		lineageTag: e3e537c4-d223-4498-beea-df9bfe57dace
+
+	/// Target revenue in VND for the selected plan scenario; 'latest' when none or several are selected (A-PBI-01).
+	measure 'Target Revenue' =
+			VAR sc = SELECTEDVALUE ( mart_sales_vs_target[plan_scenario], "latest" )
+			RETURN CALCULATE ( SUM ( mart_sales_vs_target[target_revenue] ), mart_sales_vs_target[plan_scenario] = sc )
+		formatString: #,0
+		displayFolder: 2. Target (BR2)\Achievement
+		lineageTag: 2dfa4b24-4a1e-466a-b3ef-053497f7abc7
+
+	/// Credited actual revenue in VND, post-resign lines excluded (A-BR2-02). Counted on one scenario only.
+	measure 'Actual Revenue' =
+			VAR sc = SELECTEDVALUE ( mart_sales_vs_target[plan_scenario], "latest" )
+			RETURN CALCULATE ( SUM ( mart_sales_vs_target[actual_revenue] ), mart_sales_vs_target[plan_scenario] = sc )
+		formatString: #,0
+		displayFolder: 2. Target (BR2)\Achievement
+		lineageTag: 14ec8d78-af0c-4bf6-9be0-c9055b2eb60b
+
+	/// Actual / target. Bands: >= 100 % good, 70 to < 100 % watch, < 70 % behind (A-PBI-02).
+	measure 'Achievement %' = DIVIDE ( [Actual Revenue], [Target Revenue] )
+		formatString: 0.00%
+		displayFolder: 2. Target (BR2)\Achievement
+		lineageTag: a4e6bc46-d0ca-4239-9dad-860905ed70dd
+
+	/// Actual - target in VND (negative = below target).
+	measure 'Revenue Gap' = [Actual Revenue] - [Target Revenue]
+		formatString: #,0;-#,0;0
+		displayFolder: 2. Target (BR2)\Achievement
+		lineageTag: 7be3abbc-ce2a-4d68-be40-dabcc37aad7a
+
+	/// Sales booked on a rep after the resign date: in company totals, not credited (A-BR2-02).
+	measure 'Post-resign Revenue' =
+			VAR sc = SELECTEDVALUE ( mart_sales_vs_target[plan_scenario], "latest" )
+			RETURN CALCULATE ( SUM ( mart_sales_vs_target[post_resign_revenue] ), mart_sales_vs_target[plan_scenario] = sc )
+		formatString: #,0
+		displayFolder: 2. Target (BR2)\Achievement
+		lineageTag: 2768c613-e991-4c99-b56e-9337d15bccdc
+
+	/// Original v1 plan target, read from the v1 rows (not the target_revenue_v1 column, A-DQ18).
+	measure 'Target Revenue v1' = CALCULATE ( SUM ( mart_sales_vs_target[target_revenue] ), mart_sales_vs_target[plan_scenario] = "v1" )
+		formatString: #,0
+		displayFolder: 2. Target (BR2)\Re-plan v1
+		lineageTag: 8547a4c0-dc94-431b-b5c3-a42723116dd7
+
+	/// Selected-scenario target - v1 target in VND (0 when v1 is selected). Full year latest: -1,600,000.
+	measure 'Target Change vs v1' = [Target Revenue] - [Target Revenue v1]
+		formatString: #,0;-#,0;0
+		displayFolder: 2. Target (BR2)\Re-plan v1
+		lineageTag: 8bd0d838-6821-482d-830f-24b54797b5b9
+
+	/// Achievement against the original v1 plan.
+	measure 'v1 Achievement %' =
+			CALCULATE (
+			    DIVIDE ( SUM ( mart_sales_vs_target[actual_revenue] ), SUM ( mart_sales_vs_target[target_revenue] ) ),
+			    mart_sales_vs_target[plan_scenario] = "v1"
+			)
+		formatString: 0.00%
+		displayFolder: 2. Target (BR2)\Re-plan v1
+		lineageTag: 9f93c3d3-cab7-488d-9f24-a96493721516
+
+	/// Achievement % - v1 Achievement %, in percentage points (0 when v1 is selected).
+	measure 'Achievement Delta pp' = ( [Achievement %] - [v1 Achievement %] ) * 100
+		formatString: +0.00" pp";-0.00" pp";0.00" pp"
+		displayFolder: 2. Target (BR2)\Re-plan v1
+		lineageTag: f8fcffb8-4bd1-4cd9-933f-0a963d434b42
+
+	/// New customers by join month; UNKNOWN = new customer with no order yet (A-BR2-01).
+	measure 'New Customers Actual' =
+			VAR sc = SELECTEDVALUE ( mart_sales_vs_target[plan_scenario], "latest" )
+			RETURN CALCULATE ( SUM ( mart_sales_vs_target[actual_new_customers] ), mart_sales_vs_target[plan_scenario] = sc )
+		formatString: #,0
+		displayFolder: 2. Target (BR2)\New customers
+		lineageTag: c91ed64b-d808-4d34-93e2-50a33df87d73
+
+	/// New-customer target; shown without a %, not reachable with 2,000 customers (DQ21).
+	measure 'New Customers Target' =
+			VAR sc = SELECTEDVALUE ( mart_sales_vs_target[plan_scenario], "latest" )
+			RETURN CALCULATE ( SUM ( mart_sales_vs_target[target_new_customers] ), mart_sales_vs_target[plan_scenario] = sc )
+		formatString: #,0
+		displayFolder: 2. Target (BR2)\New customers
+		lineageTag: 84a6f685-a752-44ff-be0d-739b38f33684
+
+	/// Delivered qty / ordered qty on non-cancelled lines (A-DQ20).
+	measure 'Fill Rate' = DIVIDE ( SUM ( mart_distributor_performance[qty_delivered] ), SUM ( mart_distributor_performance[qty_ordered] ) )
+		formatString: 0.00%
+		displayFolder: 3. Distributor (BR3)\Service
+		lineageTag: 41790dc8-980d-47c3-8af9-8ce9533e34c2
+
+	/// On-time lines / non-cancelled lines; on time = actual <= expected date (A-DQ20).
+	measure 'On-time %' = DIVIDE ( SUM ( mart_distributor_performance[on_time_lines] ), SUM ( mart_distributor_performance[service_lines] ) )
+		formatString: 0.00%
+		displayFolder: 3. Distributor (BR3)\Service
+		lineageTag: e62eda65-0b01-4377-8e8f-16106ac5b071
+
+	/// Average signed delay in days on non-cancelled lines (negative = early) (A-DQ20).
+	measure 'Avg Delay Days' = DIVIDE ( SUM ( mart_distributor_performance[delay_days_sum] ), SUM ( mart_distributor_performance[service_lines] ) )
+		formatString: 0.00
+		displayFolder: 3. Distributor (BR3)\Service
+		lineageTag: 562d9012-c1e5-4721-a32d-fd6062823560
+
+	/// Cancelled order lines; never enter the service rates (A-DQ20).
+	measure 'Cancelled Lines' = SUM ( mart_distributor_performance[cancelled_lines] )
+		formatString: #,0
+		displayFolder: 3. Distributor (BR3)\Cancellations
+		lineageTag: 2803556f-3d23-4ce2-86e7-fe28cdb9c29f
+
+	/// A-PBI-02 band colour for Achievement %.
+	measure 'Achievement Colour' =
+			VAR a = [Achievement %]
+			RETURN SWITCH ( TRUE (), ISBLANK ( a ), "#5A7A72", a >= 1, "#5E6234", a >= 0.7, "#D4952A", "#B04524" )
+		displayFolder: 0. KPI helpers
+		lineageTag: 1d1530c2-d113-4a5c-b903-5211334e0a01
+
+	/// Sub-line under MoM %.
+	measure 'MoM Label' = IF ( ISBLANK ( [MoM %] ), "No previous month in the selection", [MoM Month] & " vs previous month" )
+		displayFolder: 0. KPI helpers
+		lineageTag: 08b309ce-35df-4ba5-80f5-294560263bf9
+
+	/// Arrow for the MoM % direction.
+	measure 'MoM Arrow' =
+			VAR m = [MoM %]
+			RETURN IF ( ISBLANK ( m ), "●", IF ( m >= 0, "▲", "▼" ) )
+		displayFolder: 0. KPI helpers
+		lineageTag: 0d1364c7-e644-4741-b542-45f0648555b3
+
+	/// Colour for the MoM % direction.
+	measure 'MoM Colour' =
+			VAR m = [MoM %]
+			RETURN IF ( ISBLANK ( m ), "#5A7A72", IF ( m >= 0, "#5E6234", "#B04524" ) )
+		displayFolder: 0. KPI helpers
+		lineageTag: f3b3cb93-425b-4c81-a189-3fafd9eaa385
+
+	/// Sub-line under Net Revenue.
+	measure 'Net Revenue Sub' =
+			IF ( ISBLANK ( [MoM %] ), "Net of discounts, before returns",
+			    FORMAT ( [MoM %], "+0.00%;-0.00%;0.00%" ) & " MoM · " & [MoM Month] )
+		displayFolder: 0. KPI helpers
+		lineageTag: cbbb52e3-4d3f-4382-abfb-d624fc2999d8
+
+	/// Sub-line under Margin %.
+	measure 'Margin Sub' = "Margin " & FORMAT ( DIVIDE ( [Margin Amount], 1000000000 ), "#,0.00" ) & " bn VND"
+		displayFolder: 0. KPI helpers
+		lineageTag: 1baad75f-9f0a-4b1c-8078-6ad3e0199581
+
+	/// Sub-line under Order Lines.
+	measure 'Order Lines Sub' = "Net revenue per line " & FORMAT ( DIVIDE ( [Net Revenue], [Order Lines] ) / 1000000, "#,0.00" ) & " m VND"
+		displayFolder: 0. KPI helpers
+		lineageTag: 2e0849f7-cc46-483e-8703-7efa2a64941e
+
+	/// Arrow for the achievement band.
+	measure 'Achievement Arrow' =
+			VAR a = [Achievement %]
+			RETURN SWITCH ( TRUE (), ISBLANK ( a ), "●", a >= 1, "▲", a >= 0.7, "●", "▼" )
+		displayFolder: 0. KPI helpers
+		lineageTag: 1d4a978c-1f4c-4dc2-8ce9-85005038399a
+
+	/// Sub-line under Target Revenue.
+	measure 'Target Sub' =
+			"v1 plan " & FORMAT ( DIVIDE ( [Target Revenue v1], 1000000000 ), "#,0.00" ) & " bn · change "
+			    & FORMAT ( DIVIDE ( [Target Change vs v1], 1000000 ), "+#,0.0;-#,0.0;0.0" ) & " m"
+		displayFolder: 0. KPI helpers
+		lineageTag: 599eb3cf-a366-4929-a36a-823bb564ba75
+
+	/// Sub-line under Actual Revenue.
+	measure 'Actual Sub' = "Goal: " & FORMAT ( DIVIDE ( [Target Revenue], 1000000000 ), "#,0.00" ) & " bn VND"
+		displayFolder: 0. KPI helpers
+		lineageTag: 51d2915b-4a57-493b-87bc-cc67e4b78b80
+
+	/// Sub-line under Achievement %.
+	measure 'Achievement Sub' =
+			"v1 plan " & FORMAT ( [v1 Achievement %], "0.00%" ) & " · delta "
+			    & FORMAT ( [Achievement Delta pp], "+0.00;-0.00;0.00" ) & " pp"
+		displayFolder: 0. KPI helpers
+		lineageTag: c6b4147e-1ef8-498c-9ccb-08add7c3e93d
+
+	/// Sub-line under Revenue Gap.
+	measure 'Gap Sub' = FORMAT ( DIVIDE ( [Revenue Gap], [Target Revenue] ), "+0.00%;-0.00%;0.00%" ) & " of target"
+		displayFolder: 0. KPI helpers
+		lineageTag: e95c9137-b074-4d9d-b6dd-315b7fcdc0fa
+
+	/// Sub-line under Post-resign Revenue.
+	measure 'Post-resign Sub' =
+			FORMAT ( DIVIDE ( [Post-resign Revenue], [Actual Revenue] + [Post-resign Revenue] ), "0.00%" )
+			    & " of booked sales, not credited"
+		displayFolder: 0. KPI helpers
+		lineageTag: 32fe97e5-55d2-4c07-991f-816d140abf27
+
+	/// Sub-line under On-time %.
+	measure 'On-time Sub' = "Late lines " & FORMAT ( 1 - [On-time %], "0.00%" ) & " · fill rate " & FORMAT ( [Fill Rate], "0.00%" )
+		displayFolder: 0. KPI helpers
+		lineageTag: 62f72fb4-a1b9-4ae1-8769-4db5445011e5
+
+	/// Bar colour by rank of net revenue in the chart: rank 1 darkest green, lower ranks lighter.
+	measure 'Sales Bar Colour' =
+			VAR r =
+			    SWITCH ( TRUE (),
+			        ISINSCOPE ( mart_sales_monthly[region_en] ), RANKX ( ALLSELECTED ( mart_sales_monthly[region_en] ), [Net Revenue], , DESC, DENSE ),
+			        ISINSCOPE ( mart_sales_monthly[channel] ), RANKX ( ALLSELECTED ( mart_sales_monthly[channel] ), [Net Revenue], , DESC, DENSE ),
+			        ISINSCOPE ( mart_sales_monthly[category_en] ), RANKX ( ALLSELECTED ( mart_sales_monthly[category_en] ), [Net Revenue], , DESC, DENSE ),
+			        1 )
+			RETURN SWITCH ( r, 1, "#2F4A44", 2, "#4F6F67", 3, "#7A968F", 4, "#A3B9B3", "#C6D4D0" )
+		displayFolder: 0. KPI helpers
+		lineageTag: 3253bd1b-a347-4173-93cb-317bab552006
+
+	/// Net revenue in VND billions.
+	measure 'Net Revenue bn' = DIVIDE ( [Net Revenue], 1000000000 )
+		formatString: #,0.00
+		displayFolder: 1. Sales (BR1)\Revenue (VND bn)
+		lineageTag: 1fe37fe6-1cff-4f32-b17f-c1afd9ad3f08
+
+	/// Margin in VND billions.
+	measure 'Margin Amount bn' = DIVIDE ( [Margin Amount], 1000000000 )
+		formatString: #,0.00
+		displayFolder: 1. Sales (BR1)\Revenue (VND bn)
+		lineageTag: 36b7eb90-f49b-40ac-bbfc-6db82232e879
+
+	/// Average monthly net revenue over the months in the selection (dashed line on the trend chart).
+	measure 'Avg Monthly Net Revenue bn' = AVERAGEX ( ALLSELECTED ( dim_date[month_num], dim_date[month_short] ), [Net Revenue bn] )
+		formatString: #,0.00
+		displayFolder: 1. Sales (BR1)\Revenue (VND bn)
+		lineageTag: e2efa016-9ac2-4c83-ad64-8885364ddcaf
+
+	/// Target revenue in VND billions.
+	measure 'Target Revenue bn' = DIVIDE ( [Target Revenue], 1000000000 )
+		formatString: #,0.00
+		displayFolder: 2. Target (BR2)\VND bn
+		lineageTag: 5dc7b1cd-9231-4884-a197-4236664eae16
+
+	/// Original v1 target in VND billions.
+	measure 'Target Revenue v1 bn' = DIVIDE ( [Target Revenue v1], 1000000000 )
+		formatString: #,0.00
+		displayFolder: 2. Target (BR2)\VND bn
+		lineageTag: ef41fc8e-bf1a-48aa-80fa-fc98c18f4c6f
+
+	/// Credited actual revenue in VND billions.
+	measure 'Actual Revenue bn' = DIVIDE ( [Actual Revenue], 1000000000 )
+		formatString: #,0.00
+		displayFolder: 2. Target (BR2)\VND bn
+		lineageTag: 1fc269f2-689d-4bec-91c8-35520e1b510e
+
+	/// Target change vs v1 in VND billions.
+	measure 'Target Change vs v1 bn' = DIVIDE ( [Target Change vs v1], 1000000000 )
+		formatString: +#,0.00;-#,0.00;0.00
+		displayFolder: 2. Target (BR2)\VND bn
+		lineageTag: c38fc746-f5f9-4b0d-8e35-84e400e1dd3c
+
+	column Column
+		isHidden
+		formatString: 0
+		lineageTag: ea265cce-bfd9-4abc-8a88-973f667317e6
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Column]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition _Measures = calculated
+		mode: import
+		source = ROW("Column", BLANK())
+
+	annotation PBI_Id = e3cec88dfcbe4fcd8236e8eb71d33f29
+

@@ -1,0 +1,382 @@
+table mart_sales_vs_target
+	lineageTag: 3baa9da7-a3ad-437d-8a35-9f818126282a
+
+	column sales_vs_target_sk
+		dataType: string
+		isHidden
+		lineageTag: 08af0b79-aac0-478e-92b3-94149f1fb723
+		summarizeBy: none
+		sourceColumn: sales_vs_target_sk
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column plan_scenario
+		dataType: string
+		lineageTag: 502812d0-8dbd-4ccd-bc4c-d027a22ed99f
+		summarizeBy: none
+		sourceColumn: plan_scenario
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_start
+		dataType: dateTime
+		isHidden
+		formatString: Long Date
+		lineageTag: f8e2cd2a-0f38-44a6-89bc-f84f240e3b8e
+		summarizeBy: none
+		sourceColumn: month_start
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column month_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a96f2860-0aef-4c02-ada1-e37d7af6a557
+		summarizeBy: none
+		sourceColumn: month_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column year_num
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: dd48e3a5-f4ef-45cb-83e6-5845fbe504a6
+		summarizeBy: sum
+		sourceColumn: year_num
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_num
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 6370ba8d-2014-4bed-9c17-9900df463c01
+		summarizeBy: sum
+		sourceColumn: month_num
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column employee_id
+		dataType: string
+		lineageTag: 6ed7bf30-0039-492c-8cfc-768639e071ec
+		summarizeBy: none
+		sourceColumn: employee_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column full_name
+		dataType: string
+		lineageTag: 3857ea3f-1729-451d-83b2-b8ca2b2fc0b8
+		summarizeBy: none
+		sourceColumn: full_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column position
+		dataType: string
+		lineageTag: 95405b42-0547-460e-bcd9-9bb681f55304
+		summarizeBy: none
+		sourceColumn: position
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		isHidden
+		lineageTag: 32737dae-b695-40e3-876d-9ebe254b6d71
+		summarizeBy: none
+		sourceColumn: region
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column region_en
+		dataType: string
+		lineageTag: 9313fe35-80a9-483c-ae67-e063b9ff90ab
+		summarizeBy: none
+		sourceColumn: region_en
+
+		annotation SummarizationSetBy = Automatic
+
+	column team
+		dataType: string
+		lineageTag: 8b83cbda-d756-4559-a1c9-1481225dc1e1
+		summarizeBy: none
+		sourceColumn: team
+
+		annotation SummarizationSetBy = Automatic
+
+	column source_plan_version
+		dataType: string
+		lineageTag: 9efb8287-276d-48a3-9fbe-080af424be55
+		summarizeBy: none
+		sourceColumn: source_plan_version
+
+		annotation SummarizationSetBy = Automatic
+
+	column target_revenue
+		dataType: double
+		lineageTag: 346cbb4d-7b02-4544-90bb-bc9f2d5b72d5
+		summarizeBy: sum
+		sourceColumn: target_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column target_quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: 40039ad8-3d0b-4b5a-a33e-b91a9e277db2
+		summarizeBy: sum
+		sourceColumn: target_quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column target_new_customers
+		dataType: int64
+		formatString: 0
+		lineageTag: 502a869d-75f4-42cf-9a25-7ff49d88f5d7
+		summarizeBy: sum
+		sourceColumn: target_new_customers
+
+		annotation SummarizationSetBy = Automatic
+
+	column actual_revenue
+		dataType: double
+		lineageTag: c16e306e-9ec5-4d91-87c3-30d1ec66e4f1
+		summarizeBy: sum
+		sourceColumn: actual_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column actual_quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: f85a991d-e49c-4621-92d9-c48b407c9898
+		summarizeBy: sum
+		sourceColumn: actual_quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column actual_order_lines
+		dataType: int64
+		formatString: 0
+		lineageTag: 971215df-abb4-482d-96b4-2b295922ff30
+		summarizeBy: sum
+		sourceColumn: actual_order_lines
+
+		annotation SummarizationSetBy = Automatic
+
+	column actual_new_customers
+		dataType: int64
+		formatString: 0
+		lineageTag: d9cf1a1d-0142-4e73-b388-67d14c98d230
+		summarizeBy: sum
+		sourceColumn: actual_new_customers
+
+		annotation SummarizationSetBy = Automatic
+
+	column post_resign_revenue
+		dataType: double
+		lineageTag: 789c59aa-83c2-458b-9f73-89c949ba52df
+		summarizeBy: sum
+		sourceColumn: post_resign_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column post_resign_quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: 695f776e-3ede-4995-88c8-19f92478b15c
+		summarizeBy: sum
+		sourceColumn: post_resign_quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column post_resign_lines
+		dataType: int64
+		formatString: 0
+		lineageTag: f452d6b0-a455-4e3d-9d5b-970d3858e66c
+		summarizeBy: sum
+		sourceColumn: post_resign_lines
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_net_revenue
+		dataType: double
+		lineageTag: 47adcb62-171d-4fd5-a05d-3b16b2613d60
+		summarizeBy: sum
+		sourceColumn: total_net_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column is_after_resign_month
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: ae2d3e8b-c141-41ff-9567-c84c20b7b186
+		summarizeBy: none
+		sourceColumn: is_after_resign_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column revenue_achievement_pct
+		dataType: double
+		isHidden
+		lineageTag: a35f07ba-2e83-4848-8900-9c2d21b6d52e
+		summarizeBy: sum
+		sourceColumn: revenue_achievement_pct
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column quantity_achievement_pct
+		dataType: double
+		isHidden
+		lineageTag: 3a866a78-8458-4516-ad5f-abe689da8306
+		summarizeBy: sum
+		sourceColumn: quantity_achievement_pct
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column revenue_gap
+		dataType: double
+		lineageTag: 08822133-508a-409e-93e2-7d86a17b2f75
+		summarizeBy: sum
+		sourceColumn: revenue_gap
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column quantity_gap
+		dataType: int64
+		formatString: 0
+		lineageTag: 56673f4e-0ed7-4157-94a8-c683bc67d150
+		summarizeBy: sum
+		sourceColumn: quantity_gap
+
+		annotation SummarizationSetBy = Automatic
+
+	column target_revenue_v1
+		dataType: double
+		lineageTag: 529e964d-3d2e-4774-9549-122db8ea6060
+		summarizeBy: sum
+		sourceColumn: target_revenue_v1
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column target_quantity_v1
+		dataType: int64
+		formatString: 0
+		lineageTag: abacb920-b47d-4ab1-81c3-e3d1ea8fbba6
+		summarizeBy: sum
+		sourceColumn: target_quantity_v1
+
+		annotation SummarizationSetBy = Automatic
+
+	column target_revenue_delta_vs_v1
+		dataType: double
+		isHidden
+		lineageTag: 2a6f9e02-126b-41e1-8228-7155d88ee758
+		summarizeBy: sum
+		sourceColumn: target_revenue_delta_vs_v1
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column target_quantity_delta_vs_v1
+		dataType: int64
+		formatString: 0
+		lineageTag: 0d1b7e83-fbed-4918-9453-426d9cd20d8f
+		summarizeBy: sum
+		sourceColumn: target_quantity_delta_vs_v1
+
+		annotation SummarizationSetBy = Automatic
+
+	column revenue_achievement_pct_v1
+		dataType: double
+		isHidden
+		lineageTag: a53b276c-327b-4590-b283-4c33bb12e349
+		summarizeBy: sum
+		sourceColumn: revenue_achievement_pct_v1
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column revenue_achievement_delta_pp_vs_v1
+		dataType: double
+		lineageTag: 2e67d67e-2a14-4598-8d14-b9833bfa7b32
+		summarizeBy: sum
+		sourceColumn: revenue_achievement_delta_pp_vs_v1
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition mart_sales_vs_target = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5433", "vietdist"),
+				    dwh_mart_sales_vs_target = Source{[Schema="dwh",Item="mart_sales_vs_target"]}[Data],
+				    #"Replaced Value" = Table.ReplaceValue(dwh_mart_sales_vs_target,"Team Bắc 1","North Team 1",Replacer.ReplaceText,{"team"}),
+				    #"Replaced Value1" = Table.ReplaceValue(#"Replaced Value","Team Bắc 2","North Team 2",Replacer.ReplaceText,{"team"}),
+				    #"Replaced Value2" = Table.ReplaceValue(#"Replaced Value1","Team Bắc 3","North Team 3",Replacer.ReplaceText,{"team"}),
+				    #"Filtered Rows" = Table.SelectRows(#"Replaced Value2", each true),
+				    #"Replaced Value3" = Table.ReplaceValue(#"Filtered Rows","Team Nam 1","South Team 1",Replacer.ReplaceText,{"region_en"}),
+				    #"Replaced Value4" = Table.ReplaceValue(#"Replaced Value3","Team Nam 2","South Team 2",Replacer.ReplaceText,{"team"}),
+				    #"Replaced Value5" = Table.ReplaceValue(#"Replaced Value4","Team Nam 3","South Team 3",Replacer.ReplaceText,{"team"}),
+				    #"Filtered Rows1" = Table.SelectRows(#"Replaced Value5", each true),
+				    #"Replaced Value6" = Table.ReplaceValue(#"Filtered Rows1","Team Nam 1","South Team 1",Replacer.ReplaceText,{"team"}),
+				    #"Filtered Rows2" = Table.SelectRows(#"Replaced Value6", each true),
+				    #"Replaced Value7" = Table.ReplaceValue(#"Filtered Rows2","Team Nam ","South Team 4",Replacer.ReplaceText,{"team"}),
+				    #"Replaced Value10" = Table.ReplaceValue(#"Replaced Value7","South Team 44","South Team 4",Replacer.ReplaceText,{"team"}),
+				    #"Filtered Rows4" = Table.SelectRows(#"Replaced Value10", each true),
+				    #"Replaced Value8" = Table.ReplaceValue(#"Filtered Rows4","Team Trung 1","Central Team 1",Replacer.ReplaceText,{"team"}),
+				    #"Replaced Value9" = Table.ReplaceValue(#"Replaced Value8","Team Trung ","Central Team 2",Replacer.ReplaceText,{"team"}),
+				    #"Replaced Value11" = Table.ReplaceValue(#"Replaced Value9","Central Team 22","Central Team 2",Replacer.ReplaceText,{"team"}),
+				    #"Filtered Rows3" = Table.SelectRows(#"Replaced Value11", each true)
+				in
+				    #"Filtered Rows3"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
