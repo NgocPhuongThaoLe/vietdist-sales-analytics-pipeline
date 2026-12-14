@@ -62,7 +62,7 @@ On macOS/Linux: `bash scripts/rebuild_all.sh` (syntax-checked, but not yet run o
 
 From the raw tables to the three marts:
 
-![Gold lineage: raw tables to the three marts](../../images/vietdist_gold_lineage_v1.png)
+![Gold lineage: raw tables to the three marts](../../images/architecture/vietdist_gold_lineage_v1.png)
 
 `fact_returns` and `bridge_promotion_product` are built and tested, but no mart reads them yet; they feed BR4 (returns) and BR5 (promotions) after v1.0.
 

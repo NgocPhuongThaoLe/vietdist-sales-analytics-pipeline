@@ -136,14 +136,16 @@ vietdist-sales-analytics-pipeline/
 │       └── archive/
 │           └── gold_plan.md        # Gold phase plan (superseded, kept for history)
 │
-├── images/                         # Diagrams and Power BI screenshots used in the README
-│   ├── archive/                     # initial design diagrams, superseded
-│   ├── vietdist_architecture_v1.png, vietdist_gold_lineage_v1.png
-│   ├── vietdist_pbi_p1_sales.png    # Page 1 – Sales performance (BR1)
-│   ├── vietdist_pbi_p2_target.png   # Page 2 – Sales vs target (BR2)
-│   ├── vietdist_pbi_p3_distributor.png  # Page 3 – Distributor service (BR3)
-│   ├── vietdist_pbi_p4_insights.png # Page 4 – Insights & recommendations
-│   └── vietdist_pbi_navigator_readonly.png, vietdist_pbi_model.png, vietdist_pbi_measures.png
+├── images/                         # Diagrams and Power BI screenshots used in the README and docs
+│   ├── architecture/
+│   │   └── vietdist_architecture_v1.png, vietdist_gold_lineage_v1.png
+│   ├── power_bi/
+│   │   ├── vietdist_pbi_p1_sales.png    # Page 1 – Sales performance (BR1)
+│   │   ├── vietdist_pbi_p2_target.png   # Page 2 – Sales vs target (BR2)
+│   │   ├── vietdist_pbi_p3_distributor.png  # Page 3 – Distributor service (BR3)
+│   │   ├── vietdist_pbi_p4_insights.png # Page 4 – Insights & recommendations
+│   │   └── vietdist_pbi_navigator_readonly.png, vietdist_pbi_model.png, vietdist_pbi_measures.png
+│   └── archive/                    # Initial design diagrams, superseded
 │
 ├── docker-compose.yml              # PostgreSQL service
 ├── requirements.txt                # Python + dbt dependencies (direct, pinned)
@@ -360,7 +362,7 @@ Step 5 should print `9936`. To change the password later, edit `.env`, then repe
 
 The PostgreSQL container has no SSL certificate, so Power BI asks whether to connect without encryption: choose **OK**. This is acceptable for a local database on `127.0.0.1` only.
 
-The values every card on the report must show are in [`vietdist_dbt/analyses/pbi_expected_values.sql`](../vietdist_dbt/analyses/pbi_expected_values.sql) (README [§VI.A](../README.md#a-gold-tables-and-kpi-definitions)).
+The values every card on the report must show are in [`vietdist_dbt/analyses/pbi_expected_values.sql`](../vietdist_dbt/analyses/pbi_expected_values.sql) ([KPI definitions](layers/power_bi_layer.md#2-kpi-definitions) in `power_bi_layer.md`).
 
 **Useful commands:**
 

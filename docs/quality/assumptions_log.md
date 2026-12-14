@@ -442,7 +442,7 @@ The 6 reps who resigned in June also keep their full June target.
 
 **Decision**
 - Fixed bands on revenue achievement %: **green ≥ 100 %**, **amber 70 % to < 100 %**, **red < 70 %**. Blank (no target) stays uncoloured.
-- The bands are not moved to fit the data (no relative or percentile bands). If most reps are red, the page says so: either the reps are far below plan, or the targets are not realistic (a target data issue like [DQ21](data_issues.md)). That is a finding for README §VI.C, not a colour problem.
+- The bands are not moved to fit the data (no relative or percentile bands). If most reps are red, the page says so: either the reps are far below plan, or the targets are not realistic (a target data issue like [DQ21](data_issues.md)). That is a finding for README §VI.A (Key Findings), not a colour problem.
 - No colour and no % on new customers (A-BR2-01).
 
 **Check:** `pbi_expected_values.sql` checks `P2-10` to `P2-16`.

@@ -10,7 +10,7 @@ What each document answers, in reading order. The project overview is in the [ma
 | layers | [`bronze_layer.md`](layers/bronze_layer.md) | How are the files loaded into `raw`: parsing, metadata, hash skip, ingestion log? |
 | layers | [`silver_layer.md`](layers/silver_layer.md) | How are the raw tables cleaned, typed and tested in `staging`? |
 | layers | [`gold_layer.md`](layers/gold_layer.md) | What is in the star schema and marts: grain, row counts, decisions, reconciliation? |
-| layers | [`power_bi_layer.md`](layers/power_bi_layer.md) | Which visual answers which business question, and how is each number checked? |
+| layers | [`power_bi_layer.md`](layers/power_bi_layer.md) | KPI definitions, data model, page guide with screenshots |
 | quality | [`data_issues.md`](quality/data_issues.md) | Which data quality issues exist (DQ01–DQ24), how big are they, how are they handled and tested? |
 | quality | [`assumptions_log.md`](quality/assumptions_log.md) | Which business rules were chosen where the data allows more than one reading, and why? |
 | quality | [`testing_validation.md`](quality/testing_validation.md) | Which tests and reconciliation checks run, with expected vs actual? |

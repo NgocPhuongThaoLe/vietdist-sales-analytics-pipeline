@@ -10,26 +10,26 @@ This project builds a local, end-to-end pipeline that fixes that:
 - **Test:** 382 dbt tests run on every rebuild, and net revenue reconciles to the raw files to the VND. A full rebuild takes one command.
 - **Report:** a Power BI dashboard (4 pages, 43 DAX measures) answers three business questions: sales performance, sales vs target, and distributor service.
 
-**Key finding:** the company reached only 56.5 % of its revenue target, mainly because targets were split evenly across reps instead of following each rep's customer base (see [Key Findings](#c-key-findings)).
+**Key finding:** the company reached only 56.5 % of its revenue target, mainly because targets were split evenly across reps instead of following each rep's customer base (see [Key Findings](#a-key-findings)).
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="images/vietdist_pbi_p1_sales.png"><img src="images/vietdist_pbi_p1_sales.png" alt="Page 1: Sales performance (BR1)"></a>
+      <a href="images/power_bi/vietdist_pbi_p1_sales.png"><img src="images/power_bi/vietdist_pbi_p1_sales.png" alt="Page 1: Sales performance (BR1)"></a>
       <br><sub><b>1. Sales</b>: how much do we sell, where and through which channel?</sub>
     </td>
     <td width="50%" align="center">
-      <a href="images/vietdist_pbi_p2_target.png"><img src="images/vietdist_pbi_p2_target.png" alt="Page 2: Sales vs target (BR2)"></a>
+      <a href="images/power_bi/vietdist_pbi_p2_target.png"><img src="images/power_bi/vietdist_pbi_p2_target.png" alt="Page 2: Sales vs target (BR2)"></a>
       <br><sub><b>2. Sales vs target</b>: did each rep and region hit the plan?</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <a href="images/vietdist_pbi_p3_distributor.png"><img src="images/vietdist_pbi_p3_distributor.png" alt="Page 3: Distributor service (BR3)"></a>
+      <a href="images/power_bi/vietdist_pbi_p3_distributor.png"><img src="images/power_bi/vietdist_pbi_p3_distributor.png" alt="Page 3: Distributor service (BR3)"></a>
       <br><sub><b>3. Distributor service</b>: who delivers in full and on time?</sub>
     </td>
     <td width="50%" align="center">
-      <a href="images/vietdist_pbi_p4_insights.png"><img src="images/vietdist_pbi_p4_insights.png" alt="Page 4: Insights and recommendations"></a>
+      <a href="images/power_bi/vietdist_pbi_p4_insights.png"><img src="images/power_bi/vietdist_pbi_p4_insights.png" alt="Page 4: Insights and recommendations"></a>
       <br><sub><b>4. Insights</b>: six findings with a recommendation each</sub>
     </td>
   </tr>
@@ -114,7 +114,7 @@ The warehouse must answer five groups of business questions (BR1–BR5). Each re
 
 ### F. ELT Architecture
 
-![VietDist three-layer data architecture](images/vietdist_architecture_v1.png)
+![VietDist three-layer data architecture](images/architecture/vietdist_architecture_v1.png)
 
 Three-layer ELT on PostgreSQL (Docker): **Raw (Bronze) → Staging (Silver) → Warehouse (Gold)**.
 
@@ -209,6 +209,7 @@ vietdist-sales-analytics-pipeline/
 ├── sql/profiling/     # SQL checks behind the data issues
 ├── power_bi/          # Power BI Project (PBIP): 4 pages, 43 DAX measures
 ├── notebooks/         # Source exploration
+├── images/            # architecture/ diagrams, power_bi/ screenshots, archive/ superseded designs
 └── docs/              # Index (README.md), setup guide, changelog
     ├── design/        # Data sources, dashboard design thinking
     ├── layers/        # Bronze, Silver, Gold, Power BI
@@ -262,7 +263,7 @@ Turns the staging views into a star schema and three reporting marts, built as d
 - **Reconciled:** every fact and mart total reconciles, net revenue equals raw at 158,957,563,200 VND – see [Testing and Validation, section 2](docs/quality/testing_validation.md#2-source-to-target-reconciliation)
 - **One-command rebuild:** `scripts/rebuild_all.ps1` drops the schemas, reloads raw and runs `dbt build` in 49 seconds; on macOS/Linux, `bash scripts/rebuild_all.sh` (syntax-checked, not yet run there)
 
-![Gold lineage: raw tables to the three marts](images/vietdist_gold_lineage_v1.png)
+![Gold lineage: raw tables to the three marts](images/architecture/vietdist_gold_lineage_v1.png)
 
 Grain, row counts, decisions and validation of every model: [`docs/layers/gold_layer.md`](docs/layers/gold_layer.md).
 
@@ -295,46 +296,15 @@ powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Lin
 ```
 
 ## VI. Power BI Dashboard
-### A. Gold Tables and KPI Definitions
 
-- **Tables:** Power BI imports the three marts and `dim_date` from schema `dwh`: `mart_sales_monthly` (Page 1), `mart_sales_vs_target` (Page 2), `mart_distributor_performance` (Page 3). Each mart joins `dim_date` on `month_key` → `date_key`; the marts do not join to each other. Mart grains and rules: [`gold_layer.md`](docs/layers/gold_layer.md#marts).
-- **Login:** the read-only role `powerbi_reader` (`SELECT` on schema `dwh` only), in Import mode. Setup and connection: [`setup.md`](docs/setup.md#4-postgresql-setup), step 6.
-- **Ratio of sums:** every rate below is a DAX measure that divides two sums. The row-level `*_pct` columns in the marts are never averaged.
-- **Report decisions:** default plan scenario, colour bands, inactive distributors, default period, Sales Supervisors: [A-PBI-01 to A-PBI-05](docs/quality/assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page).
-- **Expected values:** [`pbi_expected_values.sql`](vietdist_dbt/analyses/pbi_expected_values.sql) returns, in one result set, the value every card and total must show for the full year and for July 2024. Section VI.B compares the report with it.
+- **4 pages:** three BR pages (BR1 sales, BR2 sales vs target, BR3 distributor service) plus an insights page with the key findings below.
+- **Data:** the three marts and `dim_date` from schema `dwh`, in Import mode, through the read-only login `powerbi_reader` (`SELECT` on schema `dwh` only).
+- **43 DAX measures:** every rate is a ratio of sums; the row-level `*_pct` columns in the marts are never averaged.
+- **Checked:** every card and total is checked against [`pbi_expected_values.sql`](vietdist_dbt/analyses/pbi_expected_values.sql), for the full year and for July 2024.
 
-| Page | KPI | Formula | Mart columns | Rule |
-|---|---|---|---|---|
-| 1 Sales | Net revenue | Σ `net_revenue` | `net_revenue` | After discount, before returns; includes the 547 post-resign lines ([A-BR1-01](docs/quality/assumptions_log.md#a-br1-01--region-and-mom--in-mart_sales_monthly)). Region = the selling rep's SCD2 region on the order date |
-| 1 Sales | Margin % | Σ `margin_amount` / Σ `net_revenue` | `margin_amount`, `net_revenue` | Margin = net − quantity × cost price (today's cost price for the whole year) |
-| 1 Sales | MoM % | Σ `net_revenue` / Σ `prev_month_net_revenue` − 1, for the last month of the selection | `net_revenue`, `prev_month_net_revenue` | Dense month grid, so it is correct at any level (A-BR1-01); full year = December vs November ([A-PBI-04](docs/quality/assumptions_log.md#a-pbi-04--default-period-and-month-over-month-)) |
-| 1 Sales | Order lines | Σ `order_lines` | `order_lines` | Sales order lines (`order_id` + `product_id`) |
-| 2 Target | Target revenue | Σ `target_revenue` for one plan scenario | `plan_scenario`, `target_revenue` | Default scenario `latest`: the measure uses `SELECTEDVALUE(plan_scenario, "latest")`, so with no or several scenarios selected the page falls back to `latest`; the scenario slicer is single-select, so both scenarios are never summed ([A-PBI-01](docs/quality/assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page)) |
-| 2 Target | Actual revenue | Σ `actual_revenue` | `actual_revenue` | Same scenario rule as Target revenue. Credited to the selling rep; post-resign sales excluded ([A-BR2-02](docs/quality/assumptions_log.md#a-br2-02--post-resign-sales-and-targets)) |
-| 2 Target | Achievement % | Σ `actual_revenue` / Σ `target_revenue`, both for the same scenario (falls back to `latest` like Target revenue; never blank because of the scenario) | `actual_revenue`, `target_revenue`, `plan_scenario` | Colour bands ≥ 100 % / 70–< 100 % / < 70 % ([A-PBI-02](docs/quality/assumptions_log.md#a-pbi-02--achievement-colour-bands)) |
-| 2 Target | Revenue gap | Σ `actual_revenue` − Σ `target_revenue` | `actual_revenue`, `target_revenue` | Negative = below target |
-| 2 Target | Post-resign revenue | Σ `post_resign_revenue` | `post_resign_revenue` | Same scenario rule as Target revenue. Shown on its own card, not credited to any target (A-BR2-02) |
-| 2 Target | v1 achievement % | Achievement % on `plan_scenario = 'v1'` rows | `actual_revenue`, `target_revenue`, `plan_scenario` | Not from `target_revenue_v1` on `latest` rows, which misses the resigned reps' v1 H2 targets (A-PBI-01) |
-| 2 Target | Delta vs v1 (points) | Achievement % (`latest`) − v1 achievement % | as above | Effect of the H2 re-plan (v2) |
-| 2 Target | New customers, actual vs target | Σ `actual_new_customers` and Σ `target_new_customers`, side by side | `actual_new_customers`, `target_new_customers` | Actual by `join_date`; **no %** because the target is not plausible ([A-BR2-01](docs/quality/assumptions_log.md#a-br2-01--new-customer-actual), DQ21). `UNKNOWN` rows = new customers who never ordered |
-| 3 Distributor | Fill rate | Σ `qty_delivered` / Σ `qty_ordered` | `qty_delivered`, `qty_ordered` | Cancelled lines excluded ([A-DQ20](docs/quality/assumptions_log.md#a-dq20--distributor-fill-rate-and-on-time-kpis)); active distributors only ([A-PBI-03](docs/quality/assumptions_log.md#a-pbi-03--inactive-distributors-on-the-service-page)) |
-| 3 Distributor | On-time % | Σ `on_time_lines` / Σ `service_lines` | `on_time_lines`, `service_lines` | On-time recomputed from the dates; cancelled lines excluded (A-DQ20) |
-| 3 Distributor | Average delay days | Σ `delay_days_sum` / Σ `service_lines` | `delay_days_sum`, `service_lines` | Signed: negative = delivered early |
-| 3 Distributor | Cancelled lines | Σ `cancelled_lines` | `cancelled_lines` | Counted on their own, never in the rates |
-### B. Report Pages and Screenshots
+Screenshots are at the top of this README. KPI definitions, data model and a guide to each page: [`docs/layers/power_bi_layer.md`](docs/layers/power_bi_layer.md).
 
-- Three BR pages, one per business requirement (BR1 sales, BR2 sales vs target, BR3 distributor service), plus an insights page with the key findings and recommendations (section C). The stakeholder analysis is in [`power_bi_design_thinking.md`](docs/design/power_bi_design_thinking.md); the page plan and the question → visual → check map are in [`power_bi_layer.md`](docs/layers/power_bi_layer.md).
-- Data model: three marts and `dim_date` (Import, read-only login), one relationship per mart to `dim_date`, 43 DAX measures (21 KPI measures + 22 helper / VND bn measures) in display folders by page. Saved as a Power BI Project (`power_bi/`), so the model and measures are text files under version control.
-
-Screenshots of the four pages: see the top of this README (click a thumbnail for full size).
-
-![Navigator: the read-only login sees only the 13 tables of schema dwh](images/vietdist_pbi_navigator_readonly.png)
-
-![Model view: three marts, each joined to dim_date (many-to-one, single direction)](images/vietdist_pbi_model.png)
-
-![43 DAX measures in display folders by page](images/vietdist_pbi_measures.png)
-
-### C. Key Findings
+### A. Key Findings
 
 Full year 2024, from Page 4 of the report.
 
