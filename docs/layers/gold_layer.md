@@ -22,7 +22,7 @@ The Gold layer turns the staging views into a **star schema and three reporting 
 
 ## Build and test
 
-After the [Setup](../README.md#ii-setup), run from `vietdist_dbt/`:
+After the [Setup](../../README.md#ii-setup), run from `vietdist_dbt/`:
 
 ```powershell
 . ..\scripts\load_env.ps1
@@ -36,8 +36,8 @@ On macOS/Linux, load the environment with `source ../scripts/load_env.sh`; the d
 
 - `dbt build` builds Silver, the seed `label_translations` and Gold, and runs all 382 tests. It needs the raw tables (`python loaders/run_all.py`).
 - `dbt build -s dwh` builds and tests Gold only, when staging is already up to date.
-- `dbt build -s "+mart_sales_monthly" --indirect-selection buildable` builds one mart with everything it needs. Without the flag, dbt also runs tests that touch models outside the selection, and they fail if those tables do not exist yet ([pain points](pain_points.md#gold-phase-v032--v040)).
-- The example queries in [`vietdist_dbt/analyses/`](../vietdist_dbt/analyses/) (`br1_`, `br2_`, `br3_`) answer each business requirement with one `SELECT` on its mart.
+- `dbt build -s "+mart_sales_monthly" --indirect-selection buildable` builds one mart with everything it needs. Without the flag, dbt also runs tests that touch models outside the selection, and they fail if those tables do not exist yet ([pain points](../notes/pain_points.md#gold-phase-v032--v040)).
+- The example queries in [`vietdist_dbt/analyses/`](../../vietdist_dbt/analyses/) (`br1_`, `br2_`, `br3_`) answer each business requirement with one `SELECT` on its mart.
 
 ### Rebuild everything with one command
 
@@ -62,7 +62,7 @@ On macOS/Linux: `bash scripts/rebuild_all.sh` (syntax-checked, but not yet run o
 
 From the raw tables to the three marts:
 
-![Gold lineage: raw tables to the three marts](../images/vietdist_gold_lineage_v1.png)
+![Gold lineage: raw tables to the three marts](../../images/vietdist_gold_lineage_v1.png)
 
 `fact_returns` and `bridge_promotion_product` are built and tested, but no mart reads them yet; they feed BR4 (returns) and BR5 (promotions) after v1.0.
 
@@ -78,21 +78,21 @@ From the raw tables to the three marts:
 
 The "+ 1" is the unknown member. Decisions:
 
-- **Keys** ([A-G03](assumptions_log.md#a-g03--surrogate-keys-and-unknown-members)): surrogate keys are the md5 of the business key, so they are stable across rebuilds. Each dim except `dim_date` has an unknown member with key `'-1'`; tests check that no fact row falls back to it.
-- **Labels** ([A-G04](assumptions_log.md#a-g04--vietnamese-values-english-labels)): Vietnamese values are kept as delivered, with an English `*_en` column next to them for Power BI. A new value without a label fails a test.
+- **Keys** ([A-G03](../quality/assumptions_log.md#a-g03--surrogate-keys-and-unknown-members)): surrogate keys are the md5 of the business key, so they are stable across rebuilds. Each dim except `dim_date` has an unknown member with key `'-1'`; tests check that no fact row falls back to it.
+- **Labels** ([A-G04](../quality/assumptions_log.md#a-g04--vietnamese-values-english-labels)): Vietnamese values are kept as delivered, with an English `*_en` column next to them for Power BI. A new value without a label fails a test.
 - **`dim_date`** stops at 2025-01-02 because some expected deliveries fall in early 2025 (DQ19). `9999-12-31` is an open end, never a date key.
 - **`dim_customers`**: the 157 customers with no territory mapping, all inactive, get `territory_id = 'Unmapped'` (DQ10).
-- **`dim_distributors`** is Type 1 because the source has no change history ([A-G02](assumptions_log.md#a-g02--dim_distributors-is-type-1)). `is_inactive` follows the source status: 13 distributors ([A-BR3-01](assumptions_log.md#a-br3-01--inactive-distributors)).
+- **`dim_distributors`** is Type 1 because the source has no change history ([A-G02](../quality/assumptions_log.md#a-g02--dim_distributors-is-type-1)). `is_inactive` follows the source status: 13 distributors ([A-BR3-01](../quality/assumptions_log.md#a-br3-01--inactive-distributors)).
 
 ### SCD2 employees
 
-`dim_employees` keeps one row per period in which an employee's region, team and status stay the same. It is built in a model, not a dbt snapshot, because the 2024 history is already in the source files ([A-G01](assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)).
+`dim_employees` keeps one row per period in which an employee's region, team and status stay the same. It is built in a model, not a dbt snapshot, because the 2024 history is already in the source files ([A-G01](../quality/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)).
 
 | Period | Rows | Rule |
 |---|---|---|
 | Initial | 114 | Every employee from 2024-01-01, with the v1 region and team |
 | Region transfer | 5 | New region and team from 2024-07-01 (DQ11) |
-| Resigned | 8 | Closing row from the day after `resign_date` ([A-DQ08](assumptions_log.md#a-dq08--resign-date-rule), [A-G05](assumptions_log.md#a-g05--closing-resigned-row-in-dim_employees)) |
+| Resigned | 8 | Closing row from the day after `resign_date` ([A-DQ08](../quality/assumptions_log.md#a-dq08--resign-date-rule), [A-G05](../quality/assumptions_log.md#a-g05--closing-resigned-row-in-dim_employees)) |
 
 Each period ends the day before the next one starts, so an order date matches exactly one row:
 
@@ -102,7 +102,7 @@ join dim_employees e
  and s.order_date between e.valid_from and e.valid_to
 ```
 
-This puts the 5 transferred reps' 2,272 sales lines from July on (2,921,796,400 VND) in their new region, and the 547 post-resign lines on a `Resigned` row. Tests: [README §IV.D](../README.md#d-scd-type-2-validation).
+This puts the 5 transferred reps' 2,272 sales lines from July on (2,921,796,400 VND) in their new region, and the 547 post-resign lines on a `Resigned` row. Tests: [README §IV.D](../quality/testing_validation.md#4-scd-type-2-validation).
 
 ## Facts and bridge
 
@@ -118,9 +118,9 @@ Decisions:
 
 - **Employee key**: every fact joins to the `dim_employees` row valid on its date – the order date for sales, returns and supervisors, the first of the month for targets. A return is charged to the same rep version as the sale it reverses.
 - **Margin** = `net_amount` − `quantity` × `cost_price`. The cost is today's value for the whole year, because the product master has no price history.
-- **Sales flags** never drop a line: `is_post_resign_sale` (547, [A-DQ08](assumptions_log.md#a-dq08--resign-date-rule)), `is_unassigned_customer` (4,739 lines, 6,361,734,300 VND) and `is_off_territory` (0) ([A-DQ09](assumptions_log.md#a-dq09--territory-mapping-ends-at-the-resign-date)).
-- **On-time** is recomputed from the delivery dates (14,628 lines); the stored value is kept as `source_ontime_flag` (14,451 lines), so the 177 differences stay visible ([A-DQ20](assumptions_log.md#a-dq20--distributor-fill-rate-and-on-time-kpis)).
-- **Targets** keep both plan versions (v1 1,332, v2 618). `is_latest` marks the plan of record: 1,284 rows ([A-DQ18](assumptions_log.md#a-dq18--sales-target-v1-h2-rows-of-resigned-employees)).
+- **Sales flags** never drop a line: `is_post_resign_sale` (547, [A-DQ08](../quality/assumptions_log.md#a-dq08--resign-date-rule)), `is_unassigned_customer` (4,739 lines, 6,361,734,300 VND) and `is_off_territory` (0) ([A-DQ09](../quality/assumptions_log.md#a-dq09--territory-mapping-ends-at-the-resign-date)).
+- **On-time** is recomputed from the delivery dates (14,628 lines); the stored value is kept as `source_ontime_flag` (14,451 lines), so the 177 differences stay visible ([A-DQ20](../quality/assumptions_log.md#a-dq20--distributor-fill-rate-and-on-time-kpis)).
+- **Targets** keep both plan versions (v1 1,332, v2 618). `is_latest` marks the plan of record: 1,284 rows ([A-DQ18](../quality/assumptions_log.md#a-dq18--sales-target-v1-h2-rows-of-resigned-employees)).
 - **Returns on undelivered lines**: 0 (DQ16), kept as a tested flag.
 - **The bridge** uses `promotion_id` as a natural key; there is no `dim_promotions` yet.
 
@@ -134,22 +134,22 @@ Decisions:
 
 > Row-level percentages must not be averaged. Each mart stores the sums behind its rates, so Power BI recomputes every rate as a ratio of sums.
 
-**`mart_sales_monthly`** ([A-BR1-01](assumptions_log.md#a-br1-01--region-and-mom--in-mart_sales_monthly))
+**`mart_sales_monthly`** ([A-BR1-01](../quality/assumptions_log.md#a-br1-01--region-and-mom--in-mart_sales_monthly))
 
 - Region is the selling rep's region on the order date, the same as in `mart_sales_vs_target`, so both pages show the same regional totals.
 - Every combination that sold in the year has a row for all 12 months (0 when nothing sold), so month-over-month % is correct at any level: Σ `net_revenue` / Σ `prev_month_net_revenue` − 1.
 
 **`mart_sales_vs_target`**
 
-- `plan_scenario` is `v1` (the original plan) or `latest` (v1 for January–June, v2 for July–December, [A-DQ18](assumptions_log.md#a-dq18--sales-target-v1-h2-rows-of-resigned-employees)). **Filter on one scenario before summing**: the actuals are in both.
-- Post-resign sales are not credited to the resigned rep; they are shown as `post_resign_revenue` ([A-BR2-02](assumptions_log.md#a-br2-02--post-resign-sales-and-targets)).
-- New customers show target and actual side by side with no achievement %, because the target is not plausible ([A-BR2-01](assumptions_log.md#a-br2-01--new-customer-actual), DQ21). Each scenario has 3 `UNKNOWN` rows without a target: the 15 new customers (January–March) who never ordered, so have no rep.
-- The 3 Area Managers have no target and no sales, so no rows ([A-BR2-03](assumptions_log.md#a-br2-03--employees-with-no-target)).
+- `plan_scenario` is `v1` (the original plan) or `latest` (v1 for January–June, v2 for July–December, [A-DQ18](../quality/assumptions_log.md#a-dq18--sales-target-v1-h2-rows-of-resigned-employees)). **Filter on one scenario before summing**: the actuals are in both.
+- Post-resign sales are not credited to the resigned rep; they are shown as `post_resign_revenue` ([A-BR2-02](../quality/assumptions_log.md#a-br2-02--post-resign-sales-and-targets)).
+- New customers show target and actual side by side with no achievement %, because the target is not plausible ([A-BR2-01](../quality/assumptions_log.md#a-br2-01--new-customer-actual), DQ21). Each scenario has 3 `UNKNOWN` rows without a target: the 15 new customers (January–March) who never ordered, so have no rep.
+- The 3 Area Managers have no target and no sales, so no rows ([A-BR2-03](../quality/assumptions_log.md#a-br2-03--employees-with-no-target)).
 
 **`mart_distributor_performance`**
 
-- Fill rate, on-time % and delays exclude cancelled lines, which are counted on their own ([A-DQ20](assumptions_log.md#a-dq20--distributor-fill-rate-and-on-time-kpis)). Full year: fill rate 84.82 %, on-time 40.64 %.
-- All 138 distributors have a row every month, so the 13 inactive ones ([A-BR3-01](assumptions_log.md#a-br3-01--inactive-distributors)) and months without orders stay visible.
+- Fill rate, on-time % and delays exclude cancelled lines, which are counted on their own ([A-DQ20](../quality/assumptions_log.md#a-dq20--distributor-fill-rate-and-on-time-kpis)). Full year: fill rate 84.82 %, on-time 40.64 %.
+- All 138 distributors have a row every month, so the 13 inactive ones ([A-BR3-01](../quality/assumptions_log.md#a-br3-01--inactive-distributors)) and months without orders stay visible.
 
 ## Reconciliation
 
@@ -157,7 +157,7 @@ Two error-level tests compare every total on each build and return one row per t
 
 ### Facts
 
-[`assert_gold_facts_reconcile`](../vietdist_dbt/tests/dwh/assert_gold_facts_reconcile.sql) checks that fact = staging = the expected raw figure. Amounts in VND.
+[`assert_gold_facts_reconcile`](../../vietdist_dbt/tests/dwh/assert_gold_facts_reconcile.sql) checks that fact = staging = the expected raw figure. Amounts in VND.
 
 | Check | Expected | Actual (fact) | Test |
 |---|---|---|---|
@@ -173,7 +173,7 @@ The first six were also summed directly on the raw tables after the rebuild, wit
 
 ### Marts vs facts
 
-[`assert_marts_reconcile`](../vietdist_dbt/tests/dwh/assert_marts_reconcile.sql) runs 22 checks: mart = fact = expected. BR2 checks run once per plan scenario. Where the expected value is marked *fact*, raw has no separate figure and the mart is compared with the fact.
+[`assert_marts_reconcile`](../../vietdist_dbt/tests/dwh/assert_marts_reconcile.sql) runs 22 checks: mart = fact = expected. BR2 checks run once per plan scenario. Where the expected value is marked *fact*, raw has no separate figure and the mart is compared with the fact.
 
 | Check | Expected | Actual (mart) | Test |
 |---|---|---|---|
@@ -219,4 +219,4 @@ The 3 warnings are the known Silver issues at their exact count; each becomes an
 | `warn_stg_territory_mapping_resigned_rep` | 196 | Customers still mapped to a resigned rep (DQ09) |
 | `warn_stg_distributor_orders_ontime_mismatch` | 177 | Stored `ontime_delivery` disagrees with the dates (DQ20) |
 
-Every DQ issue maps to named tests: see the [test coverage table](data_issues.md#test-coverage).
+Every DQ issue maps to named tests: see the [test coverage table](../quality/data_issues.md#test-coverage).

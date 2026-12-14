@@ -96,11 +96,11 @@ vietdist-sales-analytics-pipeline/
 │       └── generate_schema_name.sql   # Uses schema names exactly as configured
 │
 ├── notebooks/
-│   ├── 00_source_exploration.ipynb # Profiling before modelling (outputs feed docs/data_issues.md)
-│   └── 01_source_columns.ipynb     # Column names and inferred types (docs/data_sources.md)
+│   ├── 00_source_exploration.ipynb # Profiling before modelling (outputs feed docs/quality/data_issues.md)
+│   └── 01_source_columns.ipynb     # Column names and inferred types (docs/design/data_sources.md)
 │
 ├── sql/
-│   ├── profiling/                  # SQL checks behind docs/data_issues.md (one script per finding)
+│   ├── profiling/                  # SQL checks behind docs/quality/data_issues.md (one script per finding)
 │   └── silver/                     # Superseded plain-SQL baseline (kept for comparison, do not run): README.md, stg_sales_transactions.sql, tests/, run_tests.sh / .ps1
 │
 ├── scripts/
@@ -116,12 +116,25 @@ vietdist-sales-analytics-pipeline/
 │   └── vietdist dashboard.Report/  # 4 pages: 3 BR pages + insights (.pbi/ cache git-ignored)
 │
 ├── docs/
-│   ├── data_issues.md              # Known data issues: count, evidence, Silver handling, dbt tests, coverage
-│   ├── pain_points.md              # Problems of plain-SQL Silver, and what dbt changed
-│   ├── assumptions_log.md          # Business rules chosen where the data allows more than one reading
-│   ├── data_sources.md             # Source files, volume, scope, column types
+│   ├── README.md                   # Index: which doc answers which question
 │   ├── setup.md                    # This guide
-│   └── changelog.md                # Version history
+│   ├── changelog.md                # Version history
+│   ├── design/
+│   │   ├── data_sources.md         # Source files, volume, scope, column types
+│   │   └── power_bi_design_thinking.md  # Stakeholder analysis behind the dashboard
+│   ├── layers/
+│   │   ├── bronze_layer.md         # Raw load: parsing, metadata columns, hash skip, ingestion log
+│   │   ├── silver_layer.md         # Staging models: cleaning, target versioning, tests
+│   │   ├── gold_layer.md           # Star schema and marts: grain, row counts, reconciliation
+│   │   └── power_bi_layer.md       # Report pages: question → visual → check map
+│   ├── quality/
+│   │   ├── data_issues.md          # Known data issues: count, evidence, Silver handling, dbt tests, coverage
+│   │   ├── assumptions_log.md      # Business rules chosen where the data allows more than one reading
+│   │   └── testing_validation.md   # Every test and reconciliation check, expected vs actual
+│   └── notes/
+│       ├── pain_points.md          # Problems of plain-SQL Silver, and what dbt changed
+│       └── archive/
+│           └── gold_plan.md        # Gold phase plan (superseded, kept for history)
 │
 ├── images/                         # Diagrams and Power BI screenshots used in the README
 │   ├── archive/                     # initial design diagrams, superseded
@@ -273,7 +286,7 @@ PostgreSQL runs in Docker, so there is nothing to install on your machine. On fi
 
 Docker Compose fills in `${...}` from the `.env` file in the project root automatically (`5433` if `POSTGRES_PORT` is not set). Inside the container Postgres always listens on `5432`; `POSTGRES_PORT` only changes the port on your machine.
 
-**2. `docker/postgres/init_db.sql`** creates the schemas `raw`, `staging`, `dwh` and `snapshots`, and the table `raw.ingest_log` (columns: see [Ingestion log](bronze_layer.md#ingestion-log) in `bronze_layer.md`). It is the only place these are defined. Every statement uses `IF NOT EXISTS`, and the loader runs the same file before each load, so an existing database picks up changes without a reset.
+**2. `docker/postgres/init_db.sql`** creates the schemas `raw`, `staging`, `dwh` and `snapshots`, and the table `raw.ingest_log` (columns: see [Ingestion log](layers/bronze_layer.md#ingestion-log) in `bronze_layer.md`). It is the only place these are defined. Every statement uses `IF NOT EXISTS`, and the loader runs the same file before each load, so an existing database picks up changes without a reset.
 
 The same file creates the read-only role `powerbi_reader` (see step 6). Docker then runs [`init_powerbi_reader.sh`](../docker/postgres/init_powerbi_reader.sh), which sets the role's password from `POWERBI_PASSWORD`, so the password is never in a committed file.
 
@@ -374,7 +387,7 @@ To get the data:
 
 **2. Source files**
 
-The 10 files, the sheets loaded from each and the raw table each one goes to are listed in [`data_sources.md`](data_sources.md#source-files-and-volume).
+The 10 files, the sheets loaded from each and the raw table each one goes to are listed in [`data_sources.md`](design/data_sources.md#source-files-and-volume).
 
 **3. Format rules the loaders follow**
 
@@ -392,8 +405,8 @@ The 10 files, the sheets loaded from each and the raw table each one goes to are
 
 **4. Metadata columns and known issues**
 
-- Metadata columns added to every raw table (`_row_number`, `_batch_id`, `_source_file`, `_sheet_name`, `_file_hash`, `_loaded_at`): see [Raw data ingestion and metadata](bronze_layer.md#raw-data-ingestion-and-metadata) in `bronze_layer.md`.
-- Deliberate quality issues in the files (lost leading zeros, unmapped customers, pipe-delimited lists, derived columns): see [`data_issues.md`](data_issues.md).
+- Metadata columns added to every raw table (`_row_number`, `_batch_id`, `_source_file`, `_sheet_name`, `_file_hash`, `_loaded_at`): see [Raw data ingestion and metadata](layers/bronze_layer.md#raw-data-ingestion-and-metadata) in `bronze_layer.md`.
+- Deliberate quality issues in the files (lost leading zeros, unmapped customers, pipe-delimited lists, derived columns): see [`data_issues.md`](quality/data_issues.md).
 
 ## 6. Troubleshooting
 

@@ -1,6 +1,6 @@
 # Assumptions Log
 
-Business rules chosen where the source data allows more than one reading. Each entry states the decision, why it was made, the evidence, and where it is applied. Counts come from the scripts in [`sql/profiling/`](../sql/profiling/); related issues are in [`data_issues.md`](data_issues.md).
+Business rules chosen where the source data allows more than one reading. Each entry states the decision, why it was made, the evidence, and where it is applied. Counts come from the scripts in [`sql/profiling/`](../../sql/profiling/); related issues are in [`data_issues.md`](data_issues.md).
 
 | ID | Assumption | Status | Decided |
 |---|---|---|---|
@@ -428,7 +428,7 @@ The 6 reps who resigned in June also keep their full June target.
 - Target, Actual and Post-resign Revenue (and the new-customer measures) use `SELECTEDVALUE(plan_scenario, "latest")` and then filter to that one scenario. With no or several scenarios selected, the page falls back to `latest`, so `Achievement %` is never blank because of the scenario and the actuals are never doubled. The scenario slicer is single-select, so both scenarios are never summed.
 - **v1 achievement and the delta in points** are computed on the `v1` scenario rows (Σ `actual_revenue` / Σ `target_revenue` where `plan_scenario = 'v1'`), not from the `target_revenue_v1` column on the `latest` rows. On `latest` rows that column misses the v1 H2 targets of the 8 resigned reps, who have no `latest` row in July–December: 48 rows, 10,743,800,000 VND (A-DQ18). Summed over the year it gives 269,254,600,000 VND instead of the v1 total 279,998,400,000 VND. Check `P2-09` in `pbi_expected_values.sql` shows both values.
 
-**Expected (full year, from the reconciled mart totals in [`gold_layer.md`](gold_layer.md#marts-vs-facts)):** actual credited revenue 158,221,126,900 VND (158,957,563,200 − 736,436,300 post-resign); achievement **56.51 %** against `latest` (279,996,800,000) and **56.51 %** against `v1` (279,998,400,000). The H2 re-plan moved target between reps but left the company total almost unchanged, so the full-year delta is about 0.00 points; the delta shows up per rep and per H2 month. Confirmed on the full data (2026-12-10): `P2-06` = 0.00 points for the full year and for July 2024; `P2-09` on `latest` = 269,254,600,000 VND.
+**Expected (full year, from the reconciled mart totals in [`gold_layer.md`](../layers/gold_layer.md#marts-vs-facts)):** actual credited revenue 158,221,126,900 VND (158,957,563,200 − 736,436,300 post-resign); achievement **56.51 %** against `latest` (279,996,800,000) and **56.51 %** against `v1` (279,998,400,000). The H2 re-plan moved target between reps but left the company total almost unchanged, so the full-year delta is about 0.00 points; the delta shows up per rep and per H2 month. Confirmed on the full data (2026-12-10): `P2-06` = 0.00 points for the full year and for July 2024; `P2-09` on `latest` = 269,254,600,000 VND.
 
 **Where it is applied:** Page 2 slicer and DAX measures (Step 2); `pbi_expected_values.sql` checks `P2-01` to `P2-09`.
 

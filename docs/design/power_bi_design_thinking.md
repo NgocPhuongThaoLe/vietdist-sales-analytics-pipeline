@@ -1,7 +1,7 @@
 # Dashboard Design Thinking
 
 How the three Power BI pages were designed, starting from the people who use them. This file covers
-**Stage 1 – Empathize**. The page structure that follows from it is in [`power_bi_layer.md`](power_bi_layer.md).
+**Stage 1 – Empathize**. The page structure that follows from it is in [`power_bi_layer.md`](../layers/power_bi_layer.md).
 
 > **Note on stakeholders.** The source data comes with no stakeholder interviews. The personas below are
 > assumptions, based on the roles that appear in the data (Sales Reps, Senior Sales Reps, Sales Supervisors,
@@ -61,7 +61,7 @@ in dbt, so Power BI only sums and divides.
 
 They are built from 4 facts (`fact_sales`, `fact_targets`, `fact_distributor_orders`, `fact_returns`),
 5 dimensions (`dim_date`, `dim_products`, `dim_customers`, `dim_distributors`, SCD2 `dim_employees`) and
-one bridge; see [`gold_layer.md`](gold_layer.md).
+one bridge; see [`gold_layer.md`](../layers/gold_layer.md).
 
 ### Descriptive groups – what can we slice by?
 

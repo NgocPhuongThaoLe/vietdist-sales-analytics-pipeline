@@ -6,13 +6,13 @@ Known issues in the 10 VietDist source files: how big each one is, where the num
 
 ## How the issues were found
 
-1. **Notebook profiling.** Every source file was profiled in [`notebooks/00_source_exploration.ipynb`](../notebooks/00_source_exploration.ipynb): row counts, data types, null rates, candidate keys and an automatic foreign-key scan across all files.
-2. **SQL proof.** Each finding was then proven with a read-only SQL script in [`sql/profiling/`](../sql/profiling/): 17 scripts on the raw tables (batch `cdaee7385083`) and 2 that check the rules on the staging views (`territory_flags_check.sql`, `target_versioning_checks.sql`). The script list with pass conditions and results is in [`sql/profiling/README.md`](../sql/profiling/README.md).
+1. **Notebook profiling.** Every source file was profiled in [`notebooks/00_source_exploration.ipynb`](../../notebooks/00_source_exploration.ipynb): row counts, data types, null rates, candidate keys and an automatic foreign-key scan across all files.
+2. **SQL proof.** Each finding was then proven with a read-only SQL script in [`sql/profiling/`](../../sql/profiling/): 17 scripts on the raw tables (batch `cdaee7385083`) and 2 that check the rules on the staging views (`territory_flags_check.sql`, `target_versioning_checks.sql`). The script list with pass conditions and results is in [`sql/profiling/README.md`](../../sql/profiling/README.md).
 3. **Business rule.** Where the data allows more than one reading, a rule was decided and logged: A-DQ08 (resign date), A-DQ09 (territory mapping ends at the resign date), A-DQ18 (target rows of resigned employees superseded by v2).
 4. **dbt test.** Each finding became a dbt test in Silver, so the check runs on every build instead of only once.
 
 **Rules for this file**
-- Counts come **only** from saved outputs in [`notebooks/00_source_exploration.ipynb`](../notebooks/00_source_exploration.ipynb) (restored from git, not re-run) or from the scripts in [`sql/profiling/`](../sql/profiling/). "Cell N" refers to that notebook (0-based cell index). Script results were run on 2026-11-27 and 2026-11-28 against raw batch `cdaee7385083` (every raw table; rechecked 2026-11-28) and are quoted as `script → column = value`. The DQ22 and DQ23 scripts read the `dwh` tables and were run on 2026-12-10.
+- Counts come **only** from saved outputs in [`notebooks/00_source_exploration.ipynb`](../../notebooks/00_source_exploration.ipynb) (restored from git, not re-run) or from the scripts in [`sql/profiling/`](../../sql/profiling/). "Cell N" refers to that notebook (0-based cell index). Script results were run on 2026-11-27 and 2026-11-28 against raw batch `cdaee7385083` (every raw table; rechecked 2026-11-28) and are quoted as `script → column = value`. The DQ22 and DQ23 scripts read the `dwh` tables and were run on 2026-12-10.
 - No number is estimated or adjusted. If there is no saved evidence, the count is `TBD` and the evidence is a `TODO` pointing to the planned script in `sql/profiling/`.
 - Bronze (`raw.*`) never fixes these issues. Everything is loaded as text (empty cells as NULL) and handled in Silver.
 

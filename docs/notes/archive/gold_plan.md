@@ -3,7 +3,7 @@
 **Goal:** build the Gold layer (star schema) in dbt on top of the Silver staging models: 5 dims, 4 facts, 1 bridge and 3 marts (one per Power BI page). Every amount must reconcile to raw to the VND.
 
 **Working style:** Claude Code writes the code from prompts F–J. I review every diff, run `dbt build`, commit and tag. Claude reviews the results.
-**Decisions:** all rules (A-DQ20, A-G01…A-G05, A-BR2-01…03, A-BR3-01) are in `docs/assumptions_log.md` (v0.3.1).
+**Decisions:** all rules (A-DQ20, A-G01…A-G05, A-BR2-01…03, A-BR3-01) are in `docs/quality/assumptions_log.md` (v0.3.1).
 
 > This version replaces the earlier draft. It changes three things:
 > - **Resigned employees (A-G05):** each one gets a closing `Resigned` row, so SCD2 has **127** rows, not 119. With the old rule the 547 post-resign sales had no employee row.
@@ -152,7 +152,7 @@ There is one mart per Power BI page.
 
 - [x] Run a full rebuild from scratch: drop the schemas, load raw, then `dbt build`. Record PASS/WARN/ERROR and the run time.
 - [x] Run `dbt docs generate` and save a lineage screenshot to `images/`.
-- [x] Write a new `docs/gold_layer.md`, structured like `silver_layer.md`.
+- [x] Write a new `docs/layers/gold_layer.md`, structured like `silver_layer.md`.
 - [x] Update the README: §III.D, §IV.B (reconciliation table), §IV.D (SCD2) and the status table (Gold = Done). In A-DQ09, change "will be applied" to "is applied".
 - [x] `pain_points.md`: add the Gold-phase pain points (manual runs and no schedule are the reasons for Airflow).
 - [ ] Add a changelog row. Claude reviews the zip, then tag **v0.4.0**.

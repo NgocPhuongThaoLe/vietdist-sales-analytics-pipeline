@@ -16,7 +16,7 @@ What it writes:
   2. <name>.SemanticModel/definition/tables/dim_date.tmdl - adds calculated column month_short (Jan..Dec)
      for chart axes (once; click Refresh in Desktop after the first run)
   3. <name>.Report/StaticResources/RegisteredResources/VietDistTheme.json - theme, set in report.json
-  4. <name>.Report/definition/pages/ - 4 pages, layout from docs/power_bi_layer.md:
+  4. <name>.Report/definition/pages/ - 4 pages, layout from docs/layers/power_bi_layer.md:
      p1_sales (BR1), p2_target (BR2), p3_distributor (BR3), p4_insights
 Style v4: 12-column grid (24 px margin, 16 px gutter), compact header with page navigator, filter chips,
 bordered KPI cards, medium-weight titles, colours from STYLE ('retro' brand colours or 'enterprise'),

@@ -21,7 +21,7 @@ The Silver layer turns the raw tables into clean, typed and tested **dbt staging
 
 ## Build and test
 
-After the [Setup](../README.md#ii-setup), run from `vietdist_dbt/`:
+After the [Setup](../../README.md#ii-setup), run from `vietdist_dbt/`:
 
 ```powershell
 . ..\scripts\load_env.ps1
@@ -40,21 +40,21 @@ On macOS/Linux, load the environment with `source ../scripts/load_env.sh`; the d
 
 ## From profiling to tests
 
-Before Silver was built, every source was profiled in [`notebooks/00_source_exploration.ipynb`](../notebooks/00_source_exploration.ipynb) and with SQL scripts in [`sql/profiling/`](../sql/profiling/): 17 scripts on the raw tables and 2 on the staging views. All 20 findings are verified and listed in [`data_issues.md`](data_issues.md) with their count, evidence, handling and test.
+Before Silver was built, every source was profiled in [`notebooks/00_source_exploration.ipynb`](../../notebooks/00_source_exploration.ipynb) and with SQL scripts in [`sql/profiling/`](../../sql/profiling/): 17 scripts on the raw tables and 2 on the staging views. All 20 findings are verified and listed in [`data_issues.md`](../quality/data_issues.md) with their count, evidence, handling and test.
 
-- Where the data allows more than one reading, the rule is recorded in [`assumptions_log.md`](assumptions_log.md): A-DQ08 (resign date), A-DQ09 (territory mapping ends at the resign date), A-DQ18 (target rows of resigned employees superseded by v2).
+- Where the data allows more than one reading, the rule is recorded in [`assumptions_log.md`](../quality/assumptions_log.md): A-DQ08 (resign date), A-DQ09 (territory mapping ends at the resign date), A-DQ18 (target rows of resigned employees superseded by v2).
 - Each finding then became a dbt test, so the checks run on every build instead of only once.
 
 ## Plain-SQL baseline (before dbt)
 
-To show what dbt replaces, the first staging model is built by hand in [`sql/silver/`](../sql/silver/):
+To show what dbt replaces, the first staging model is built by hand in [`sql/silver/`](../../sql/silver/):
 
-- [`stg_sales_transactions.sql`](../sql/silver/stg_sales_transactions.sql) creates the view `staging.stg_sales_transactions` from `raw.src01_sales_transactions`. It is a chain of commented CTEs (explicit select, fake nulls to `NULL`, casts, trim and Unicode NFC, dedup on `order_id` + `product_id`, drop derived and dimension columns, `is_post_resign_sale`). Each step cites its issue in [`docs/data_issues.md`](data_issues.md). The header states the contract: 119,101 rows, net 158,957,563,200 VND, money as `numeric(18,2)`.
+- [`stg_sales_transactions.sql`](../../sql/silver/stg_sales_transactions.sql) creates the view `staging.stg_sales_transactions` from `raw.src01_sales_transactions`. It is a chain of commented CTEs (explicit select, fake nulls to `NULL`, casts, trim and Unicode NFC, dedup on `order_id` + `product_id`, drop derived and dimension columns, `is_post_resign_sale`). Each step cites its issue in [`docs/quality/data_issues.md`](../quality/data_issues.md). The header states the contract: 119,101 rows, net 158,957,563,200 VND, money as `numeric(18,2)`.
 - Amounts follow DQ14: `gross_amount` is recomputed as `quantity * unit_price`; the stored `discount_amount` and `net_amount` are kept, because the source rounds the discount half-to-even to 100 VND and net must reconcile to raw.
-- [`tests/`](../sql/silver/tests/) holds 13 tests, one file each. Like dbt tests, each returns its failing rows (0 rows = pass): PK not null and unique, 3 FKs, quantity > 0, accepted values for the 3 line-level fields (DQ15), net = gross − discount, row count, net total and the 547 post-resign flags (A-DQ08).
+- [`tests/`](../../sql/silver/tests/) holds 13 tests, one file each. Like dbt tests, each returns its failing rows (0 rows = pass): PK not null and unique, 3 FKs, quantity > 0, accepted values for the 3 line-level fields (DQ15), net = gross − discount, row count, net total and the 547 post-resign flags (A-DQ08).
 - `bash sql/silver/run_tests.sh` or `powershell -ExecutionPolicy Bypass -File sql/silver/run_tests.ps1` rebuilds the view and prints `PASS` / `FAIL` per file. Result on 2026-11-28, before the migration to dbt: 13 of 13 pass.
 
-What this costs compared with dbt (run order, lineage, copy-paste tests, two runners, no docs) is listed in [`pain_points.md`](pain_points.md). From the next model on, Silver is built in dbt.
+What this costs compared with dbt (run order, lineage, copy-paste tests, two runners, no docs) is listed in [`pain_points.md`](../notes/pain_points.md). From the next model on, Silver is built in dbt.
 
 > The baseline is kept only for this comparison. Do not run it now: it would overwrite the dbt-built view `staging.stg_sales_transactions`.
 
@@ -65,7 +65,7 @@ What this costs compared with dbt (run order, lineage, copy-paste tests, two run
 The 6 master tables are dbt views in schema `staging`: `stg_customers` (2,000), `stg_products` (100), `stg_employees` (228 = 114 per version), `stg_employee_changes` (13), `stg_distributors` (138) and `stg_territory_mapping` (1,843). Each reads raw only through `{{ source('raw', ...) }}`, cites its DQ IDs in comments and keeps the lineage columns.
 
 - Shared macros replace the copy-paste of the plain-SQL model: `clean_text()` (fake nulls to `NULL`, trim, NFC) and `clean_code()` (plus upper-case for ids). The generic test `row_count_equals` pins each expected row count.
-- Tests and column docs live in one file, [`_stg_models.yml`](../vietdist_dbt/models/staging/_stg_models.yml): keys, relationships, accepted values with the real Vietnamese values, phone and tax code patterns. One warn-level test documents a known issue: 196 customers are still mapped to a resigned rep (DQ09, A-DQ09).
+- Tests and column docs live in one file, [`_stg_models.yml`](../../vietdist_dbt/models/staging/_stg_models.yml): keys, relationships, accepted values with the real Vietnamese values, phone and tax code patterns. One warn-level test documents a known issue: 196 customers are still mapped to a resigned rep (DQ09, A-DQ09).
 
 ### Facts
 
@@ -95,17 +95,17 @@ No code is written for an issue that does not exist in raw (for example the phon
 
 ## Sales target versioning
 
-`stg_sales_targets` keeps both plan versions as delivered (1,950 rows: v1 1,332, v2 618). `stg_sales_targets_versioned` adds the version logic of [A-DQ18](assumptions_log.md#a-dq18--sales-target-v1-h2-rows-of-resigned-employees) (option a):
+`stg_sales_targets` keeps both plan versions as delivered (1,950 rows: v1 1,332, v2 618). `stg_sales_targets_versioned` adds the version logic of [A-DQ18](../quality/assumptions_log.md#a-dq18--sales-target-v1-h2-rows-of-resigned-employees) (option a):
 
-- **Rule:** for each employee-month, the latest version is the covering version (by `effective_from` – `effective_to`) with the newest `version_date`. A version re-plans its whole period, so the 48 v1 H2 rows of the 8 resigned employees are superseded even though they have no v2 row. The rule is data-driven, so a further version needs no code change ([A-T01](assumptions_log.md#a-t01--only-v1-and-v2-in-the-sample): the sample has only v1 and v2).
+- **Rule:** for each employee-month, the latest version is the covering version (by `effective_from` – `effective_to`) with the newest `version_date`. A version re-plans its whole period, so the 48 v1 H2 rows of the 8 resigned employees are superseded even though they have no v2 row. The rule is data-driven, so a further version needs no code change ([A-T01](../quality/assumptions_log.md#a-t01--only-v1-and-v2-in-the-sample): the sample has only v1 and v2).
 - **Columns:** `is_latest`; `superseded_by_version` (`v2` for v1 rows in months 7–12); `valid_from` = the version's `version_date` (v1 2024-01-05, v2 2024-07-03); `valid_to` = the day before the superseding `version_date` (2024-07-02 for v1 H2 rows) or `9999-12-31`.
 - **Result:** 1,284 latest rows (666 v1 in months 1–6 + 618 v2); 0 employee-months with two latest rows; 48 employee-months with none (the resigned employees in H2); H2 latest target 139,998,000,000 VND vs v1 139,999,600,000 VND (−1,600,000 = −10,743,800,000 removed + 10,742,200,000 re-assigned). Checks: [Target version validation](#target-version-validation).
 
 ### Target version validation
 
-[`sql/profiling/target_versioning_checks.sql`](../sql/profiling/target_versioning_checks.sql) prints 22 checks in one result set (expected vs actual); all 22 pass (2026-11-28). The key ones are also dbt tests (error level):
+[`sql/profiling/target_versioning_checks.sql`](../../sql/profiling/target_versioning_checks.sql) prints 22 checks in one result set (expected vs actual); all 22 pass (2026-11-28). The key ones are also dbt tests (error level):
 
-[`sql/profiling/target_versioning_checks.sql`](../sql/profiling/target_versioning_checks.sql) prints 22 checks in one result set (expected vs actual); all 22 pass (2026-11-28). The key ones are also dbt tests (error level):
+[`sql/profiling/target_versioning_checks.sql`](../../sql/profiling/target_versioning_checks.sql) prints 22 checks in one result set (expected vs actual); all 22 pass (2026-11-28). The key ones are also dbt tests (error level):
 
 | Check | Expected | Actual | dbt test |
 |---|---|---|---|
@@ -122,4 +122,4 @@ No code is written for an issue that does not exist in raw (for example the phon
 `dbt build` runs 185 tests on the 13 staging models (2026-11-28): **182 pass, 3 warn, 0 error**.
 
 - The 3 warnings document known issues at their exact count: 547 post-resign sales (DQ08), 196 customers mapped to a resigned rep (DQ09), 177 `ontime_delivery` mismatches (DQ20). Each warning becomes an error if its count changes.
-- Every DQ issue maps to named tests: see the [test coverage table](data_issues.md#test-coverage).
+- Every DQ issue maps to named tests: see the [test coverage table](../quality/data_issues.md#test-coverage).

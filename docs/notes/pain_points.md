@@ -1,6 +1,6 @@
 # Pain points: one staging model in plain SQL
 
-What it took to build and test `staging.stg_sales_transactions` without dbt ([`sql/silver/`](../sql/silver/)): 1 view, 13 test files, 2 home-made runners. Each point is something hit while doing it, or that is obvious once the other 9 staging models are added.
+What it took to build and test `staging.stg_sales_transactions` without dbt ([`sql/silver/`](../../sql/silver/)): 1 view, 13 test files, 2 home-made runners. Each point is something hit while doing it, or that is obvious once the other 9 staging models are added.
 
 | # | Pain point | What happened / what it means |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 dbt Core project for the VietDist warehouse. It transforms the raw tables loaded by the Python loaders (schema `raw`) into tested staging views (Silver, schema `staging`) and, since v0.4.0, the star schema and marts (Gold, schema `dwh`).
 
-Project overview: [README](../README.md). Silver details: [`docs/silver_layer.md`](../docs/silver_layer.md).
+Project overview: [README](../README.md). Silver details: [`docs/layers/silver_layer.md`](../docs/layers/silver_layer.md).
 
 ## Status
 
@@ -10,7 +10,7 @@ Project overview: [README](../README.md). Silver details: [`docs/silver_layer.md
 |---|---|---|---|---|
 | Silver | `models/staging/` | `staging` | view | ✅ 13 models, 185 tests (182 pass, 3 warn, 0 error) |
 | Gold | `models/dwh/` | `dwh` | table | ✅ 13 models (5 dims, 4 facts, 1 bridge, 3 marts), 193 tests (193 pass, 0 warn, 0 error) |
-| SCD2 snapshot | `snapshots/` | `snapshots` | – | Not used: SCD2 `dim_employees` is built in a model ([A-G01](../docs/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)) |
+| SCD2 snapshot | `snapshots/` | `snapshots` | – | Not used: SCD2 `dim_employees` is built in a model ([A-G01](../docs/quality/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)) |
 
 ## Structure
 
@@ -72,9 +72,9 @@ The connection setup (`profiles.yml`, environment variables) is explained in [`d
 - **Sources and refs.** Raw tables are read only through `{{ source('raw', ...) }}`; models refer to each other only with `{{ ref() }}`.
 - **Naming.** Staging models are `stg_<entity>`; Gold will use `dim_`, `fact_`, `bridge_` and `mart_`.
 - **One cleaning path.** Every text column goes through `clean_text()`; every id and code through `clean_code()`.
-- **Traceable steps.** Each cleaning step in the SQL has a comment with its data issue (DQ) or assumption (A-) ID from [`docs/data_issues.md`](../docs/data_issues.md) and [`docs/assumptions_log.md`](../docs/assumptions_log.md).
+- **Traceable steps.** Each cleaning step in the SQL has a comment with its data issue (DQ) or assumption (A-) ID from [`docs/quality/data_issues.md`](../docs/quality/data_issues.md) and [`docs/quality/assumptions_log.md`](../docs/quality/assumptions_log.md).
 - **Lineage columns kept.** `_source_file`, `_sheet_name`, `_row_number`, `_batch_id`, `_loaded_at` stay in every staging model.
 - **Test severity.**
   - `error` for anything that must hold: keys, relationships, accepted values, row counts, reconciliation.
   - `warn` only for a known, accepted issue. These tests use `warn_if: != 0` and `error_if: != <count>`, so they warn at the documented count and fail the build if it changes.
-- **Expected numbers are never estimated.** Every row count and amount in a test comes from `docs/data_issues.md` or a profiling script in [`sql/profiling/`](../sql/profiling/).
+- **Expected numbers are never estimated.** Every row count and amount in a test comes from `docs/quality/data_issues.md` or a profiling script in [`sql/profiling/`](../sql/profiling/).

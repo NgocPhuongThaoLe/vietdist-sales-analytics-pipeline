@@ -1,6 +1,6 @@
 # Data Sources
 
-The 10 source files of VietDist: what they contain, how big they are, and the scope rules that apply to all of them. Known quality issues in these files are in [`data_issues.md`](data_issues.md); how to download the files is in [`setup.md`](setup.md).
+The 10 source files of VietDist: what they contain, how big they are, and the scope rules that apply to all of them. Known quality issues in these files are in [`data_issues.md`](../quality/data_issues.md); how to download the files is in [`setup.md`](../setup.md).
 
 ## Overview
 
@@ -49,7 +49,7 @@ Report sheets (`Summary` in SRC02, `Category_Summary` in SRC04) are not loaded a
 
 ## Columns and inferred types
 
-Column names and the data types pandas infers by default, from [`notebooks/01_source_columns.ipynb`](../notebooks/01_source_columns.ipynb). Bronze ignores these types and loads every column as text (see [`bronze_layer.md`](bronze_layer.md)); the table shows why: `phone` read as `int` and `tax_code` read as `float` would lose leading zeros.
+Column names and the data types pandas infers by default, from [`notebooks/01_source_columns.ipynb`](../../notebooks/01_source_columns.ipynb). Bronze ignores these types and loads every column as text (see [`bronze_layer.md`](../layers/bronze_layer.md)); the table shows why: `phone` read as `int` and `tax_code` read as `float` would lose leading zeros.
 
 | ID | File | Sheet | Cols | Columns (data type) |
 |---|---|---|---|---|

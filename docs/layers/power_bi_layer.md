@@ -1,11 +1,11 @@
 # Power BI Layer – Page Structure Plan
 
 Three report pages, one per business requirement, plus an insights page (section 7), designed from the stakeholder analysis in
-[`power_bi_design_thinking.md`](power_bi_design_thinking.md). Each page reads one Gold mart plus `dim_date`
+[`power_bi_design_thinking.md`](../design/power_bi_design_thinking.md). Each page reads one Gold mart plus `dim_date`
 (Import mode, read-only login `powerbi_reader`). Every rate is a DAX measure that divides two sums, and every
-card is checked against [`pbi_expected_values.sql`](../vietdist_dbt/analyses/pbi_expected_values.sql).
-KPI definitions: [README §VI.A](../README.md#a-gold-tables-and-kpi-definitions). Report decisions:
-[A-PBI-01 to A-PBI-06](assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page).
+card is checked against [`pbi_expected_values.sql`](../../vietdist_dbt/analyses/pbi_expected_values.sql).
+KPI definitions: [README §VI.A](../../README.md#a-gold-tables-and-kpi-definitions). Report decisions:
+[A-PBI-01 to A-PBI-06](../quality/assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page).
 
 Pages were scaffolded by `scripts/build_pbi_pages.py` and then refined in Power BI Desktop; the PBIP in `power_bi/` is the source of truth.
 
@@ -19,11 +19,11 @@ Pages were scaffolded by `scripts/build_pbi_pages.py` and then refined in Power 
 - **`dim_date`** is marked as the date table; `month_name` is sorted by `month_num`, `day_name` by `day_of_week`. A calculated column `month_short` (Jan–Dec, sorted by `month_num`) is the month axis of the charts.
 - **Measures:** 43 in `_Measures` (21 KPI measures + 22 helper / VND bn measures), in display folders by page.
 
-![Navigator: the read-only login sees only the 13 tables of schema dwh](../images/vietdist_pbi_navigator_readonly.png)
+![Navigator: the read-only login sees only the 13 tables of schema dwh](../../images/vietdist_pbi_navigator_readonly.png)
 
-![Model view: three marts, each joined to dim_date (many-to-one, single direction)](../images/vietdist_pbi_model.png)
+![Model view: three marts, each joined to dim_date (many-to-one, single direction)](../../images/vietdist_pbi_model.png)
 
-![Measures: DAX measures in display folders by page (screenshot taken at 21 measures)](../images/vietdist_pbi_measures.png)
+![Measures: DAX measures in display folders by page (screenshot taken at 21 measures)](../../images/vietdist_pbi_measures.png)
 
 ## 2. Design rules for all pages
 

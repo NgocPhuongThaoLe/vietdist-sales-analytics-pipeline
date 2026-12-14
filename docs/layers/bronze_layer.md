@@ -1,6 +1,6 @@
 # Bronze Layer
 
-How the 10 source files are loaded into PostgreSQL schema `raw`: connection, parsing rules, metadata columns, re-runs and the ingestion log. The files themselves are described in [`data_sources.md`](data_sources.md).
+How the 10 source files are loaded into PostgreSQL schema `raw`: connection, parsing rules, metadata columns, re-runs and the ingestion log. The files themselves are described in [`data_sources.md`](../design/data_sources.md).
 
 The Bronze layer loads the 10 source files into PostgreSQL **as delivered**, with no cleaning or business logic. It does three things: makes the raw data queryable, makes each row traceable to its source file, and makes reloads safe. All cleaning (types, phone/tax_code fixes, Unicode NFC, dropping derived columns) happens later in the Silver layer (dbt staging models).
 
@@ -15,13 +15,13 @@ The Bronze layer loads the 10 source files into PostgreSQL **as delivered**, wit
 
 ## Source connection and file parsing
 
-**Connection.** Database credentials are read from `.env`, which is never committed. PostgreSQL runs in Docker on host port `POSTGRES_PORT` (default `5433`). Setup details: [`setup.md`](setup.md#4-postgresql-setup).
+**Connection.** Database credentials are read from `.env`, which is never committed. PostgreSQL runs in Docker on host port `POSTGRES_PORT` (default `5433`). Setup details: [`setup.md`](../setup.md#4-postgresql-setup).
 
 `init_db.sql` creates the schemas `raw`, `staging`, `dwh` and `snapshots`, plus the table `raw.ingest_log`. Docker runs it the first time the container starts on an empty volume, and the loader runs the same file at the start of every load (`ensure_log_table` in `loader.py`), so an existing database picks up new schemas or tables without a manual step.
 
-**Source registry.** Every source is declared once in the `SOURCES` list in [`loaders/config.py`](../loaders/config.py). Each entry has the source id, the file name, the format and the target table. For Excel files, it also maps each sheet to load to a target table. Sheets not listed in that mapping are skipped. The loader loops over this registry, so adding a source means adding config, not code. Sheet names must match the Excel file exactly. If a listed sheet is missing, the source fails with a message that lists the sheets that are available.
+**Source registry.** Every source is declared once in the `SOURCES` list in [`loaders/config.py`](../../loaders/config.py). Each entry has the source id, the file name, the format and the target table. For Excel files, it also maps each sheet to load to a target table. Sheets not listed in that mapping are skipped. The loader loops over this registry, so adding a source means adding config, not code. Sheet names must match the Excel file exactly. If a listed sheet is missing, the source fails with a message that lists the sheets that are available.
 
-**Parsing rules** ([`loaders/reader.py`](../loaders/reader.py)):
+**Parsing rules** ([`loaders/reader.py`](../../loaders/reader.py)):
 - **Every column is read as text** (`dtype=str`, `keep_default_na=False`). This stops pandas from changing data on read, for example turning `tax_code` into a float or dropping leading zeros. Type casting is left to Silver on purpose.
 - **Empty cells become `NULL`**, so Silver can use `not_null` tests directly. Text such as `NA` or `null` is not treated as missing and stays text.
 - **CSV**: encoding `utf-8-sig` (UTF-8, BOM-safe for Vietnamese text), comma-delimited, header on row 1.
@@ -33,7 +33,7 @@ The Bronze layer loads the 10 source files into PostgreSQL **as delivered**, wit
   This keeps the history that Silver needs for target versioning and SCD2, and a version can be filtered with a `WHERE` clause.
 - **Light tidy-up only**, with no cell values changed. Spaces around column names are trimmed. Rows where every cell is empty are dropped (the count is logged). Columns with no header (`Unnamed: n`) are dropped if they are completely empty. Column names are otherwise kept as in the source.
 
-The sources, the sheets loaded from each and their raw tables are listed in [`data_sources.md`](data_sources.md#source-files-and-volume).
+The sources, the sheets loaded from each and their raw tables are listed in [`data_sources.md`](../design/data_sources.md#source-files-and-volume).
 
 ## Raw data ingestion and metadata
 
@@ -94,4 +94,4 @@ WHERE batch_id = (SELECT batch_id FROM raw.ingest_log ORDER BY log_id DESC LIMIT
 ORDER BY source_id, sheet;
 ```
 
-**Bronze is done when** a single command loads all 10 sources into 11 raw tables. Each `row_count` must match the table in [`data_sources.md`](data_sources.md#source-files-and-volume), and a second run must report every source as `skipped`.
+**Bronze is done when** a single command loads all 10 sources into 11 raw tables. Each `row_count` must match the table in [`data_sources.md`](../design/data_sources.md#source-files-and-volume), and a second run must report every source as `skipped`.
