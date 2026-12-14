@@ -108,7 +108,7 @@ Pages were scaffolded by `scripts/build_pbi_pages.py` and then refined in Power 
 
 | # | Visual | Fields / measures | Visual-level filter | Settings |
 |---|---|---|---|---|
-| ① | 5 cards | Target Revenue, Actual Revenue, Achievement %, Revenue Gap, Post-resign Revenue | none (all employees, A-PBI-05) | Blank if no single scenario |
+| ① | 5 cards | Target Revenue, Actual Revenue, Achievement %, Revenue Gap, Post-resign Revenue | none (all employees, A-PBI-05) | Target, Actual and Post-resign Revenue use `SELECTEDVALUE(plan_scenario, "latest")`: with no or several scenarios selected they fall back to `latest`, so Achievement % is never blank because of the scenario; the slicer is single-select, so both scenarios are never summed |
 | ② | Bar chart | `region_en`, Achievement % | `position` ≠ Sales Supervisor | Bar colour by band (A-PBI-02) |
 | ③ | Bar chart | team, Achievement % | `position` ≠ Sales Supervisor | Bar colour by band |
 | ④ | Clustered column | X `dim_date[month_short]` (sorted by `month_num`); Target Revenue v1, Target Revenue | none | Shows the total is unchanged in H2 |

@@ -55,8 +55,6 @@ All commands in this guide run from the project root (`vietdist-sales-analytics-
 
 ## 2. Repository structure
 
-Items marked `(planned)` do not exist yet.
-
 ```text
 vietdist-sales-analytics-pipeline/
 ├── data/
@@ -107,7 +105,10 @@ vietdist-sales-analytics-pipeline/
 │
 ├── scripts/
 │   ├── load_env.sh                 # Loads .env into the shell (macOS/Linux)
-│   └── load_env.ps1                # Loads .env into the shell (Windows PowerShell)
+│   ├── load_env.ps1                # Loads .env into the shell (Windows PowerShell)
+│   ├── rebuild_all.ps1             # Full rebuild from scratch: drop schemas → loaders → dbt deps → dbt build (Windows)
+│   ├── rebuild_all.sh              # Same, macOS/Linux (syntax-checked, not yet run there)
+│   └── build_pbi_pages.py          # One-off scaffold of the report pages, kept for reference; guarded, would overwrite power_bi/
 │
 ├── power_bi/                       # Power BI Project (PBIP), Import from schema dwh
 │   ├── vietdist dashboard.pbip     # Open this file in Power BI Desktop
@@ -122,7 +123,14 @@ vietdist-sales-analytics-pipeline/
 │   ├── setup.md                    # This guide
 │   └── changelog.md                # Version history
 │
-├── images/                         # Architecture and data flow diagrams used in the README
+├── images/                         # Diagrams and Power BI screenshots used in the README
+│   ├── archive/                     # initial design diagrams, superseded
+│   ├── vietdist_architecture_v1.png, vietdist_gold_lineage_v1.png
+│   ├── vietdist_pbi_p1_sales.png    # Page 1 – Sales performance (BR1)
+│   ├── vietdist_pbi_p2_target.png   # Page 2 – Sales vs target (BR2)
+│   ├── vietdist_pbi_p3_distributor.png  # Page 3 – Distributor service (BR3)
+│   ├── vietdist_pbi_p4_insights.png # Page 4 – Insights & recommendations
+│   └── vietdist_pbi_navigator_readonly.png, vietdist_pbi_model.png, vietdist_pbi_measures.png
 │
 ├── docker-compose.yml              # PostgreSQL service
 ├── requirements.txt                # Python + dbt dependencies (direct, pinned)

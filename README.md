@@ -1,11 +1,40 @@
-# VietDist Data Pipeline
+# VietDist Sales Analytics Pipeline
+
 
 ## Summary
-VietDist is an end-to-end data engineering and analytics project that runs locally.
+VietDist is a data pipeline and Power BI dashboard for a sales and distribution company. It turns 10 sources into one trusted place where management can see how much they sell and where, whether each rep hits the target, and which distributors deliver in full and on time.
 
-The pipeline loads Excel and CSV files into PostgreSQL and processes the data through three layers: Bronze for raw data, Silver for cleaned and standardised data, and Gold for reporting-ready data. 
+This project builds a local, end-to-end pipeline that fixes that:
+- **Load:** Python loads the 10 Excel and CSV files (~165k rows) into PostgreSQL (Docker), with hash checks and an ingest log.
+- **Transform:** dbt cleans and models the data in three layers: Bronze (raw), Silver (cleaned, 24 documented data issues) and Gold (star schema with an SCD2 employee dimension, plus 3 reporting marts).
+- **Test:** 382 dbt tests run on every rebuild, and net revenue reconciles to the raw files to the VND. A full rebuild takes one command.
+- **Report:** a Power BI dashboard (4 pages, 43 DAX measures) answers three business questions: sales performance, sales vs target, and distributor service.
 
-Power BI Desktop connects to the Gold layer to report on sales performance and distribution.
+**Key finding:** the company reached only 56.5 % of its revenue target, mainly because targets were split evenly across reps instead of following each rep's customer base (see [Key Findings](#c-key-findings)).
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="images/vietdist_pbi_p1_sales.png"><img src="images/vietdist_pbi_p1_sales.png" alt="Page 1: Sales performance (BR1)"></a>
+      <br><sub><b>1. Sales</b>: how much do we sell, where and through which channel?</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="images/vietdist_pbi_p2_target.png"><img src="images/vietdist_pbi_p2_target.png" alt="Page 2: Sales vs target (BR2)"></a>
+      <br><sub><b>2. Sales vs target</b>: did each rep and region hit the plan?</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="images/vietdist_pbi_p3_distributor.png"><img src="images/vietdist_pbi_p3_distributor.png" alt="Page 3: Distributor service (BR3)"></a>
+      <br><sub><b>3. Distributor service</b>: who delivers in full and on time?</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="images/vietdist_pbi_p4_insights.png"><img src="images/vietdist_pbi_p4_insights.png" alt="Page 4: Insights and recommendations"></a>
+      <br><sub><b>4. Insights</b>: six findings with a recommendation each</sub>
+    </td>
+  </tr>
+</table>
+
 
 ## Project Status
 
@@ -14,12 +43,12 @@ Power BI Desktop connects to the Gold layer to report on sales performance and d
 | 1. Design | Source exploration, business requirements BR1–BR5, star schema, ELT architecture | Done | 0.1.0 – 0.1.1 |
 | 2. Setup | Docker Compose PostgreSQL, `.env` config, dbt profile, repo structure | Done | 0.1.2 – 0.1.3 |
 | 3. Bronze | Load 10 sources into 11 raw tables; hash check, `raw.ingest_log` |  Done | 0.1.4 – 0.2.1 |
-| 4. Silver | 20 data issues profiled and verified; 13 dbt staging models, 185 tests (182 pass, 3 warn, 0 error); rows and net revenue reconcile to raw | Done | 0.2.2 – 0.3.0 |
+| 4. Silver | 20 data issues (24 after DQ22–DQ23 in the Power BI phase and DQ24 in the v1.0.0 logic review) profiled and verified; 13 dbt staging models, 185 tests (182 pass, 3 warn, 0 error); rows and net revenue reconcile to raw | Done | 0.2.2 – 0.3.0 |
 | 5. Gold | 5 dims (SCD2 `dim_employees`), 4 facts, 1 bridge, 3 marts; full rebuild runs 382 tests (379 pass, 3 warn, 0 error); facts and marts reconcile to raw | Done | 0.3.2 – 0.4.0 |
-| 6. Power BI | 3 BR pages (sales, sales vs target, distributor service) + an insights page; 43 DAX measures; read-only login; card values validated against [`pbi_expected_values.sql`](vietdist_dbt/analyses/pbi_expected_values.sql) | In progress | 0.4.1 – 1.0.0 |
+| 6. Power BI | 3 BR pages (sales, sales vs target, distributor service) + an insights page; 43 DAX measures; read-only login; card values validated against [`pbi_expected_values.sql`](vietdist_dbt/analyses/pbi_expected_values.sql) | Done | 0.4.1 – 1.0.0 |
 
 
-Current version: **0.4.2**. Full history: [`docs/changelog.md`](docs/changelog.md).
+Current version: **1.0.0**. Full history: [`docs/changelog.md`](docs/changelog.md).
 
 
 ## I. Design
@@ -42,7 +71,7 @@ File list, volume, scope rules and column types: [`data_sources.md`](docs/data_s
 
 ### C. Known Data Quality Issues
 
-The source files contain deliberate quality issues. Bronze loads them as-is; Silver handles and tests them. 23 issues are verified with SQL, and DQ01–DQ21 each have a named dbt test.
+The source files contain deliberate quality issues. Bronze loads them as-is; Silver handles and tests them. 24 issues are verified with SQL, and DQ01–DQ21 each have a named dbt test.
 
 - **Sales after resignation:** 547 sales lines (736M VND) by 8 employees after their resign date – flagged, never dropped
 - **Stale territory mapping:** not updated for the 8 resignations and 5 July transfers; 157 customers have no mapping
@@ -78,6 +107,8 @@ The warehouse must answer five groups of business questions (BR1–BR5). Each re
 | `fact_targets` | Fact | Employee × month × plan version (v1 full year, v2 H2 re-plan) | Versioned |
 | `fact_returns` | Fact | 1 returned line, linked to the original sale | – |
 | `fact_distributor_orders` | Fact | 1 distributor order line: ordered vs delivered qty, promised vs actual date | – |
+| `bridge_promotion_product` | Bridge | Promotion × product (`applicable_products` split into one row per product) | – |
+| `mart_sales_monthly` | Mart | Month × region × channel × product: net revenue, margin, previous month's net revenue | – |
 | `mart_sales_vs_target` | Mart | Monthly actual vs target, credited to the rep/region valid on the order date | – |
 | `mart_distributor_performance` | Mart | Fill rate, on-time delivery %, inactive distributors | – |
 
@@ -92,14 +123,14 @@ Three-layer ELT on PostgreSQL (Docker): **Raw (Bronze) → Staging (Silver) → 
 | **Extract** | Python, pandas | Read 10 CSV/XLSX files from `data/raw/` |
 | **Load** | Python → PostgreSQL | Load each file as-is into schema `raw` with metadata columns; log every run in `raw.ingest_log` |
 | **Transform** | dbt | `staging` views clean, type and test; `dwh` tables hold the star schema (SCD2 for employees) and marts |
-| **Serve** | Power BI | Import marts into 3 report pages |
-
-![VietDist data flow](images/vietdist_data_flow_v1.png)
+| **Serve** | Power BI | Import 3 marts + dim_date into 4 report pages (3 BR pages + insights) |
 
 - **Raw:** one table per source file, loaded as-is
 - **Staging:** one model per source; ids, phone and tax code kept as text, target versions v1 + v2 combined, promotion products split
 - **Warehouse:** dims and facts; `dim_employees` is SCD2; facts carry data-quality flags (`is_post_resign_sale`, `is_unassigned_customer`)
 - **Marts:** one per Power BI page
+
+The real model-level flow, generated by dbt docs, is the lineage graph in [section III.C](#c-gold-layer).
 
 ## II. Setup
 
@@ -235,7 +266,7 @@ Grain, row counts, decisions and validation of every model: [`docs/gold_layer.md
 
 ### A. Data Quality Checks
 
-`dbt build` runs 185 tests on the 13 staging models (2026-11-28): **182 pass, 3 warn, 0 error**. The 3 warnings document known issues at their exact count: 547 post-resign sales (DQ08), 196 customers mapped to a resigned rep (DQ09), 177 `ontime_delivery` mismatches (DQ20). DQ01–DQ21 map to named tests: see the [test coverage table](docs/data_issues.md#test-coverage) in `docs/data_issues.md`. DQ22 and DQ23 are findings, checked by the scripts in [`sql/profiling/`](sql/profiling/).
+`dbt build` runs 185 tests on the 13 staging models (2026-11-28): **182 pass, 3 warn, 0 error**. The 3 warnings document known issues at their exact count: 547 post-resign sales (DQ08), 196 customers mapped to a resigned rep (DQ09), 177 `ontime_delivery` mismatches (DQ20). DQ01–DQ21 map to named tests: see the [test coverage table](docs/data_issues.md#test-coverage) in `docs/data_issues.md`. DQ22–DQ24 are findings, checked by the scripts in [`sql/profiling/`](sql/profiling/).
 
 The full `dbt build`, Silver and Gold together, runs 382 tests (2026-12-10): **379 pass, 3 warn, 0 error**. The warnings are the same 3.
 
@@ -261,6 +292,11 @@ All 22 mart checks, including margin, quantities and the BR3 rates: [`docs/gold_
 
 ### C. Incremental Load and Rerun Tests
 
+- **Hash skip:** before loading, the loader computes each file's SHA-256 and checks `raw.ingest_log`; a file is `skipped` only if its hash equals the hash of the **latest** successful load of that source, so a rerun never creates duplicates and a file restored to an older version (A → B → A) is reloaded (tested on SRC06, 2026-12-14).
+- **Rerun test:** a second `python loaders/run_all.py` reports all 10 sources as `skipped` ([`bronze_layer.md`](docs/bronze_layer.md)).
+- **One transaction per file:** the file's tables are truncated and reloaded and the log rows written in one transaction, so a failed load never leaves a half-written table.
+- **Not incremental yet:** every source is a full refresh today; at about 165k rows a full reload takes seconds. Incremental loading is planned for SRC01 later ([`data_sources.md`](docs/data_sources.md)).
+
 ### D. SCD Type 2 Validation
 `dim_employees` is SCD Type 2, built in a model from SRC07 v1/v2 and the Change_Log ([A-G01](docs/assumptions_log.md#a-g01--scd2-built-in-a-model-not-a-dbt-snapshot)). A resigned employee's active row ends at `resign_date` and a closing `Resigned` row starts the next day ([A-G05](docs/assumptions_log.md#a-g05--closing-resigned-row-in-dim_employees)). `dbt test -s dim_employees` runs 27 tests, now that the facts join to it (2026-12-10): **27 pass, 0 warn, 0 error**. The key ones:
 
@@ -268,15 +304,17 @@ All 22 mart checks, including margin, quantities and the BR3 rates: [`docs/gold_
 |---|---|---|---|
 | Rows (114 initial + 5 transfers + 8 `Resigned` + 1 unknown) | 128 | 128 | `row_count_equals_dim_employees_128` |
 | Region transfer rows (DQ11) / `Resigned` rows (A-G05) | 5 / 8 | 5 / 8 | `row_count_equals_dim_employees_5`, `row_count_equals_dim_employees_8` |
-| Overlapping periods per employee | 0 | 0 | `assert_dim_employees_no_overlap` |
-| Gaps between periods, or a last period that is not open (9999-12-31) | 0 | 0 | `assert_dim_employees_no_gaps` |
-| Employees without exactly one `is_current` row | 0 | 0 | `assert_dim_employees_one_current` |
+| Overlapping periods per employee | 0 | 0 | `assert_dim_employees_no_overlap` (guard test\*) |
+| Gaps between periods, or a last period that is not open (9999-12-31) | 0 | 0 | `assert_dim_employees_no_gaps` (guard test\*) |
+| Employees without exactly one `is_current` row | 0 | 0 | `assert_dim_employees_one_current` (guard test\*) |
 | Transferred reps whose region on 2024-06-30 equals 2024-07-01, or whose 1 Jul region ≠ Change_Log `new_region` | 0 | 0 | `assert_dim_employees_transfer_region_changes` |
 | Sales lines (of 119,101) matching 0 or more than 1 employee row on `order_date` | 0 | 0 | `assert_dim_employees_sales_match_one_period` |
 | Sales lines where "on a `Resigned` row" ≠ `is_post_resign_sale` (547 flagged, A-DQ08) | 0 | 0 | `assert_dim_employees_sales_match_one_period` |
 | DQ11: transfers' lines from 2024-07-01 / net VND / lines on another region | 2,272 / 2,921,796,400 / 0 | 2,272 / 2,921,796,400 / 0 | `assert_dim_employees_dq11_transfer_sales` |
 | Same DQ11 and `Resigned`-row checks through `fact_sales.employee_sk` | 0 differences | 0 | `assert_fact_sales_scd2_spot_checks` |
 | Employee keys in the 4 facts with no `dim_employees` row | 0 | 0 | 4 `relationships_fact_*_dim_employees_` tests |
+
+\* Guard tests: they cannot fail on today's model by construction; they protect against future changes to the SCD2 logic.
 
 Example: EMP1004 is in Miền Bắc from 2024-01-01 to 2024-06-30 and in Miền Trung from 2024-07-01. EMP1054 resigned on 2024-05-24, so the `Resigned` row starts on 2024-05-25 and the employee's 2024-05-25+ sales join to it.
 
@@ -295,7 +333,6 @@ Example: EMP1004 is in Miền Bắc from 2024-01-01 to 2024-06-30 and in Miền 
 | H2 latest vs v1 target revenue (VND) | −1,600,000 | −1,600,000 | – (check 18 in the SQL file) |
 
 ## V. How to Run Locally
-### A. First Run
 
 After the Quick start (section II), build and test Silver and Gold from `vietdist_dbt/`:
 
@@ -313,9 +350,6 @@ To rebuild everything from scratch instead (drops all schemas, reloads raw, then
 powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Linux: bash scripts/rebuild_all.sh
 ```
 
-### B. Simulate a New Monthly File
-### C. Verify the Output
-
 ## VI. Power BI Dashboard
 ### A. Gold Tables and KPI Definitions
 
@@ -331,11 +365,11 @@ powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Lin
 | 1 Sales | Margin % | Σ `margin_amount` / Σ `net_revenue` | `margin_amount`, `net_revenue` | Margin = net − quantity × cost price (today's cost price for the whole year) |
 | 1 Sales | MoM % | Σ `net_revenue` / Σ `prev_month_net_revenue` − 1, for the last month of the selection | `net_revenue`, `prev_month_net_revenue` | Dense month grid, so it is correct at any level (A-BR1-01); full year = December vs November ([A-PBI-04](docs/assumptions_log.md#a-pbi-04--default-period-and-month-over-month-)) |
 | 1 Sales | Order lines | Σ `order_lines` | `order_lines` | Sales order lines (`order_id` + `product_id`) |
-| 2 Target | Target revenue | Σ `target_revenue` for one plan scenario | `plan_scenario`, `target_revenue` | Default scenario `latest`; never sum both scenarios ([A-PBI-01](docs/assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page)) |
-| 2 Target | Actual revenue | Σ `actual_revenue` | `actual_revenue` | Credited to the selling rep; post-resign sales excluded ([A-BR2-02](docs/assumptions_log.md#a-br2-02--post-resign-sales-and-targets)) |
-| 2 Target | Achievement % | Σ `actual_revenue` / Σ `target_revenue`; blank if more than one scenario is selected | `actual_revenue`, `target_revenue`, `plan_scenario` | Colour bands ≥ 100 % / 70–< 100 % / < 70 % ([A-PBI-02](docs/assumptions_log.md#a-pbi-02--achievement-colour-bands)) |
+| 2 Target | Target revenue | Σ `target_revenue` for one plan scenario | `plan_scenario`, `target_revenue` | Default scenario `latest`: the measure uses `SELECTEDVALUE(plan_scenario, "latest")`, so with no or several scenarios selected the page falls back to `latest`; the scenario slicer is single-select, so both scenarios are never summed ([A-PBI-01](docs/assumptions_log.md#a-pbi-01--default-plan-scenario-on-the-target-page)) |
+| 2 Target | Actual revenue | Σ `actual_revenue` | `actual_revenue` | Same scenario rule as Target revenue. Credited to the selling rep; post-resign sales excluded ([A-BR2-02](docs/assumptions_log.md#a-br2-02--post-resign-sales-and-targets)) |
+| 2 Target | Achievement % | Σ `actual_revenue` / Σ `target_revenue`, both for the same scenario (falls back to `latest` like Target revenue; never blank because of the scenario) | `actual_revenue`, `target_revenue`, `plan_scenario` | Colour bands ≥ 100 % / 70–< 100 % / < 70 % ([A-PBI-02](docs/assumptions_log.md#a-pbi-02--achievement-colour-bands)) |
 | 2 Target | Revenue gap | Σ `actual_revenue` − Σ `target_revenue` | `actual_revenue`, `target_revenue` | Negative = below target |
-| 2 Target | Post-resign revenue | Σ `post_resign_revenue` | `post_resign_revenue` | Shown on its own card, not credited to any target (A-BR2-02) |
+| 2 Target | Post-resign revenue | Σ `post_resign_revenue` | `post_resign_revenue` | Same scenario rule as Target revenue. Shown on its own card, not credited to any target (A-BR2-02) |
 | 2 Target | v1 achievement % | Achievement % on `plan_scenario = 'v1'` rows | `actual_revenue`, `target_revenue`, `plan_scenario` | Not from `target_revenue_v1` on `latest` rows, which misses the resigned reps' v1 H2 targets (A-PBI-01) |
 | 2 Target | Delta vs v1 (points) | Achievement % (`latest`) − v1 achievement % | as above | Effect of the H2 re-plan (v2) |
 | 2 Target | New customers, actual vs target | Σ `actual_new_customers` and Σ `target_new_customers`, side by side | `actual_new_customers`, `target_new_customers` | Actual by `join_date`; **no %** because the target is not plausible ([A-BR2-01](docs/assumptions_log.md#a-br2-01--new-customer-actual), DQ21). `UNKNOWN` rows = new customers who never ordered |
@@ -348,11 +382,13 @@ powershell -ExecutionPolicy Bypass -File scripts\rebuild_all.ps1     # macOS/Lin
 - Three BR pages, one per business requirement (BR1 sales, BR2 sales vs target, BR3 distributor service), plus an insights page with the key findings and recommendations (section C). The stakeholder analysis is in [`power_bi_design_thinking.md`](docs/power_bi_design_thinking.md); the page plan and the question → visual → check map are in [`power_bi_layer.md`](docs/power_bi_layer.md).
 - Data model: three marts and `dim_date` (Import, read-only login), one relationship per mart to `dim_date`, 43 DAX measures (21 KPI measures + 22 helper / VND bn measures) in display folders by page. Saved as a Power BI Project (`power_bi/`), so the model and measures are text files under version control.
 
+Screenshots of the four pages: see the top of this README (click a thumbnail for full size).
+
 ![Navigator: the read-only login sees only the 13 tables of schema dwh](images/vietdist_pbi_navigator_readonly.png)
 
 ![Model view: three marts, each joined to dim_date (many-to-one, single direction)](images/vietdist_pbi_model.png)
 
-![Measures: 21 DAX measures in display folders by page](images/vietdist_pbi_measures.png)
+![43 DAX measures in display folders by page](images/vietdist_pbi_measures.png)
 
 ### C. Key Findings
 
@@ -371,6 +407,48 @@ Full year 2024, from Page 4 of the report.
 - **34.7 % margin on 159.0 bn VND net revenue:** December grew 36.1 % month over month; July fell 22.6 %, the month of the H2 re-plan and the transfers.
   → Investigate the July dip before planning H2 2025 promotions.
 
+## VII. Limitations and Roadmap
+
+### A. Limitations
+
+- **Synthetic data:** the 10 source files are simulated ERP, CRM and HR exports, with deliberate quality issues; they are not real company data.
+- **One year only:** the data covers 2024, so there is no year-over-year comparison; growth is month over month.
+- **Full refresh only:** every source is reloaded in full when its file changes; there is no incremental load yet.
+- **Not tested on macOS/Linux:** `scripts/rebuild_all.sh` is syntax-checked but has not yet been run there.
+- **BR4–BR5 not built:** `fact_returns` and `bridge_promotion_product` are built and tested, but no mart or page uses them; net revenue is before returns.
+- **Cost price:** margin uses today's cost price for the whole year, because the product master has no price history.
+- **Static insights page:** Page 4 is text for the full year; it does not change with the slicers and must be re-checked after a reload.
+- **Manual runs:** the pipeline is started by hand; there is no schedule yet.
+
+### B. Roadmap
+
+| Version | Scope | Source |
+|---|---|---|
+| 1.1.0 | Airflow (Docker): ingest → `dbt build` → tests; retries; freshness thresholds | [`pain_points.md`](docs/pain_points.md), [`gold_plan.md`](docs/gold_plan.md) |
+| 1.2.0 | BR4 returns page; then GitHub Actions CI (`dbt build`, SQLFluff, pytest) | [`power_bi_layer.md`](docs/power_bi_layer.md), [`gold_plan.md`](docs/gold_plan.md) |
+
+### C. Known small issues (v1.1)
+
+- `loaders/reader.py` (the pre-load check) does not check its own expected-sheet list: a sheet or source removed from `config.py` is not reported.
+- Two DAX edge cases, neither reachable with today's data: `On-time Sub` shows "Late lines 100.00%" when On-time % is blank, and `Revenue Gap` equals Actual revenue when there is no target.
+
 ## VIII. References and Supporting Documentation
 
-### C. Assumptions Log
+| File | Purpose |
+|---|---|
+| [`docs/setup.md`](docs/setup.md) | Local setup step by step: tools, repository tree, `.env`, PostgreSQL in Docker, dbt profile, source files, troubleshooting |
+| [`docs/data_sources.md`](docs/data_sources.md) | The 10 source files: content, volume, scope rules, column types |
+| [`docs/data_issues.md`](docs/data_issues.md) | The 24 data quality issues (DQ01–DQ24): count, evidence, handling, dbt tests |
+| [`docs/assumptions_log.md`](docs/assumptions_log.md) | Business rules chosen where the data allows more than one reading |
+| [`docs/bronze_layer.md`](docs/bronze_layer.md) | Bronze load: parsing rules, metadata columns, hash skip, reruns, ingestion log |
+| [`docs/silver_layer.md`](docs/silver_layer.md) | Silver staging models: cleaning, target versioning, tests, validation |
+| [`docs/pain_points.md`](docs/pain_points.md) | What plain SQL cost compared with dbt, and why Airflow comes next |
+| [`docs/gold_plan.md`](docs/gold_plan.md) | Plan of the Gold phase (v0.3.2 → v0.4.0) and the versions after it |
+| [`docs/gold_layer.md`](docs/gold_layer.md) | Gold star schema and marts: grain, row counts, decisions, reconciliation |
+| [`docs/power_bi_design_thinking.md`](docs/power_bi_design_thinking.md) | Stakeholder analysis behind the dashboard design |
+| [`docs/power_bi_layer.md`](docs/power_bi_layer.md) | Page plan, question → visual → check map, what is not covered |
+| [`docs/changelog.md`](docs/changelog.md) | Version history |
+| [`vietdist_dbt/analyses/pbi_expected_values.sql`](vietdist_dbt/analyses/pbi_expected_values.sql) | The value every card and total in the report must show (full year and July 2024) |
+| [`sql/profiling/README.md`](sql/profiling/README.md) | Profiling scripts behind each data issue, with pass conditions and results |
+
+Code: MIT ([`LICENSE`](LICENSE)). Data: synthetic, generated for this project.
