@@ -2,7 +2,7 @@
 
 Known issues in the 10 VietDist source files: how big each one is, where the number comes from, and how the Silver layer (dbt staging) handles and tests it.
 
-**Summary:** 23 issues (DQ01–DQ23), all `verified`. DQ01–DQ21 each have at least one named dbt test ([test coverage](#test-coverage)); DQ22 and DQ23 are reported, not tested. Business rules chosen where the data allows more than one reading are in [`assumptions_log.md`](assumptions_log.md).
+**Summary:** 24 issues (DQ01–DQ24), all `verified`. DQ01–DQ21 each have at least one named dbt test ([test coverage](#test-coverage)); DQ22–DQ24 are reported, not tested. Business rules chosen where the data allows more than one reading are in [`assumptions_log.md`](assumptions_log.md).
 
 ## How the issues were found
 
@@ -48,6 +48,7 @@ Known issues in the 10 VietDist source files: how big each one is, where the num
 | DQ21 | target_new_customers in SRC02 is not reachable: the latest yearly target is more than 5 times the whole customer base | SRC02, SRC03, SRC01 | Latest targets: 10,744 new customers in 2024 (791–979 per month). SRC03: 2,000 customers in total, 82 with join_date in 2024 (all Jan–Mar, last 2024-03-29). SRC01: 1,802 customers ordered at least once | gold_decisions_check.sql query 3 → monthly target_new_customers_latest 791–979, new_by_join_date 29 / 25 / 28 (Jan–Mar), 0 from April; query 3b → customers = 2000, joined_before_2024 = 1918, joined_in_2024_or_later = 82 | No change in staging. Gold (A-BR2-01): actual new customers by join_date; target shown but no new-customer achievement % | – (Gold, Phase 3: count test on actual_new_customers = 82) | verified |
 | DQ22 | Sales Supervisors have revenue targets but no customers: 9 supervisors have rep-sized targets in SRC02, but SRC08 maps no customer to them | SRC02, SRC07, SRC08, SRC01 | 9 employees (EMP1001, 1012, 1023, 1034, 1043, 1052, 1067, 1082, 1097). Full year 2024, latest plan: target 24,162,700,000 VND, actual 536,538,300 VND (2.22 %). 3 have no sales; 6 sold only from July, only to customers of resigned reps (DQ09) | `dq22_supervisor_targets.sql` → query 1: 9 rows, `mapped_customers = 0` and `lines_not_from_resigned_reps = 0` on every row, `sales_lines = 0` for 3, earliest `first_order_date = 2024-07-01`; query 2: `supervisors  employees 9  target_vnd 24162700000  actual_vnd 536538300  achievement_pct 2.22`, `reps without supervisors  employees 102  achievement_pct 61.64`, `company  employees 111  achievement_pct 56.51`; query 3 (not a mart bug): `reps_different = 0`, `target_rows_different = 0` | No change in staging. Impact: pulls rep achievement down (all 9 are below 10 %). Kept in all totals, shown apart on the report (A-PBI-05 in [`assumptions_log.md`](assumptions_log.md)) | – | verified |
 | DQ23 | Very high order volume on a few customers. Not a defect: nothing in the source says it is wrong | SRC01, SRC03 | CUS00573: 3,111 orders in 2024 (8.5 a day), 9,754,262,400 VND, `credit_limit` 50,000,000 VND, 76 % of EMP1041's sales. Next: CUS01590 6,502,069,200 VND (62 % of EMP1079), CUS01140 2,624,313,700 VND (45 % of EMP1039) | `dq23_customer_concentration.sql` → query 1: `CUS00573  orders 3111  orders_per_day 8.5  net_vnd 9754262400  credit_limit 50000000  mapped_employee_id EMP1041  pct_of_rep_sales 76.3`, `CUS01590  net_vnd 6502069200  pct_of_rep_sales 62.3`, `CUS01140  net_vnd 2624313700  pct_of_rep_sales 45.0`; query 2: `decile 1  pct_of_net_revenue 59.6`; query 3: `max_line_vnd = 6000000` (normal line values, so the volume comes from the number of orders) | Kept as is; reported with the findings | – | verified |
+| DQ24 | Sales dated before the customer's `join_date` (SRC03): the customer bought before the date they joined | SRC01, SRC03 | 638 sales lines, 863,196,900 VND net, 42 customers, up to 85 days before `join_date`. All 42 joined in 2024: of the 82 customers who joined in 2024, 42 first ordered before their `join_date`, 25 on or after it, 15 never ordered | `dq24_sales_before_join_date.sql` → query 1: `lines_before_join 638`, `net_vnd_before_join 863196900.00`, `customers 42`, `max_days_early 85`; query 2: `new_customers_2024 82`, `first_order_before_join 42`, `first_order_on_or_after_join 25`, `never_ordered 15` | No model change (staging and Gold unchanged). Flagged in the docs only: note in A-BR2-01 ([`assumptions_log.md`](assumptions_log.md)) that `actual_new_customers` counts registrations by `join_date`, not first purchases | – | verified |
 
 ## Test coverage
 
@@ -78,6 +79,7 @@ DQ01–DQ20 are each guarded by at least one dbt test in staging, and DQ21 by a 
 | DQ21 | – | – | yes |
 | DQ22 | – | – | – |
 | DQ23 | – | – | – |
+| DQ24 | – | – | – |
 
 ## Notes on the evidence
 

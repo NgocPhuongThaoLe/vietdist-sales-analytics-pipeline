@@ -29,6 +29,7 @@ docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB
 | `target_versioning_checks.sql` | DQ18 / A-DQ18 / A-T01 target version logic (reads the dbt staging views) | every row `pass = true` (22 checks) | pass; 1,284 latest rows (2026-11-28) |
 | `territory_flags_check.sql` | A-DQ09 territory flags (reads the dbt staging views) | `off_territory_lines = 0`, `unassigned_customer_lines = 4739`, `unassigned_sold_by_other_rep = 4192`, `unassigned_sold_by_mapped_rep = 547` | pass (2026-11-28) |
 | `target_overlap.sql` | DQ18 target version overlap | `version_sheet_mismatch = 0`, `duplicate_keys = 0`, `v2_months_missing_in_v1 = 0`; v1 H2 rows without v2 = resigned employees | pass; 48 v1 H2 rows without v2, superseded by v2 (A-DQ18 decided) (2026-11-28) |
+| `dq24_sales_before_join_date.sql` | DQ24 sales dated before the customer's `join_date` (reads the Gold tables in `dwh`) | no pass value; read the counts | 638 lines, 863,196,900 VND, 42 customers, up to 85 days early; 42 of the 82 customers who joined in 2024 first ordered before `join_date` (2026-12-14) |
 
 All results are from raw batch `cdaee7385083`. On Windows PowerShell, `<` does not work; pipe the file instead. Set UTF-8 first: Windows PowerShell 5.1 pipes text to native programs as ASCII, which turns Vietnamese literals such as `'Chuyển vùng'` into `?`, so `territory_vs_transfers.sql` would silently return 0 transfers:
 
