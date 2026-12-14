@@ -1,11 +1,17 @@
-"""Build the VietDist Power BI report (PBIR pages + retro theme + measures) inside the PBIP folder.
+"""One-off scaffold of the VietDist Power BI report (PBIR pages + retro theme + measures). KEPT FOR REFERENCE ONLY.
+
+This script generated the first version of the report pages and the measures file. Since v0.4.3 the
+PBIP in power_bi/ (edited in Power BI Desktop) is the source of truth: the pages were refined there,
+and this script does not contain those changes. Running it would OVERWRITE all report pages and the
+measures file, losing every edit made in Desktop. It therefore refuses to run unless the flag
+--i-know-this-overwrites-the-report is passed.
 
 Usage (Power BI Desktop CLOSED, repo committed first), from the repo root:
-    python scripts/build_pbi_pages.py "power_bi/vietdist dashboard.Report"
+    python scripts/build_pbi_pages.py --i-know-this-overwrites-the-report "power_bi/vietdist dashboard.Report"
 
 What it writes:
-  1. <name>.SemanticModel/definition/tables/_Measure.tmdl  - all 21 measures + KPI helper measures
-     + "VND bn" measures for chart labels and tables
+  1. <name>.SemanticModel/definition/tables/_Measures.tmdl - the KPI measures, KPI helper measures
+     and "VND bn" measures for chart labels and tables
      (plan scenario defaults to 'latest' when none or several are selected, so no card is blank)
   2. <name>.SemanticModel/definition/tables/dim_date.tmdl - adds calculated column month_short (Jan..Dec)
      for chart axes (once; click Refresh in Desktop after the first run)
@@ -15,7 +21,7 @@ What it writes:
 Style v4: 12-column grid (24 px margin, 16 px gutter), compact header with page navigator, filter chips,
 bordered KPI cards, medium-weight titles, colours from STYLE ('retro' brand colours or 'enterprise'),
 amounts in VND bn, rank-shaded bars, trend line with monthly average. Data, measures, filters unchanged.
-Safe to run more than once. Standard library only.
+Standard library only.
 """
 import uuid
 import json
@@ -23,7 +29,7 @@ import shutil
 import sys
 from pathlib import Path
 
-M = "_Measure"                       # measure table name in the semantic model
+M = "_Measures"                      # measure table name in the semantic model
 W, H = 1280, 720                     # canvas
 # ---------------------------------------------------------------- colours
 # STYLE picks the colour set; layout, spacing and typography are the same for both.
@@ -889,7 +895,15 @@ def write_page(pages_dir, page):
             json.dumps(v, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+OVERWRITE_FLAG = "--i-know-this-overwrites-the-report"
+
+
 def main(report_dir):
+    if OVERWRITE_FLAG not in sys.argv:
+        print("Refusing to run: this one-off scaffold would overwrite every report page and the measures\n"
+              "file in power_bi/. Since v0.4.3 the PBIP edited in Power BI Desktop is the source of truth.\n"
+              f"Pass {OVERWRITE_FLAG} only if you really mean to replace it.")
+        sys.exit(1)
     report_dir = Path(report_dir)
     pages_dir = report_dir / "definition" / "pages"
     model_dir = report_dir.with_name(report_dir.name.replace(".Report", ".SemanticModel"))
@@ -914,4 +928,5 @@ def main(report_dir):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "power_bi/vietdist dashboard.Report")
+    args = [a for a in sys.argv[1:] if a != OVERWRITE_FLAG]
+    main(args[0] if args else "power_bi/vietdist dashboard.Report")
