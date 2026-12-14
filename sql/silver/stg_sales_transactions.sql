@@ -11,7 +11,7 @@
 --   Net amount : sum(net_amount) = 158,957,563,200 VND (= raw, dq08_resign_rule.sql query 3)
 --   Types      : money numeric(18,2); quantity integer; ids text; order_date date
 --
--- FIXES (step → issue in docs/data_issues.md)
+-- FIXES (step → issue in docs/quality/data_issues.md)
 --   3  fake nulls → NULL                     guard, no DQ ID (raw already stores blanks as NULL)
 --   4  cast text → typed columns             DQ14 (amounts as numeric, never float), DQ19 (dates YYYY-MM-DD)
 --   5  trim + NFC + upper-case id codes      guard, no DQ ID (README §I.C: NFC so joins match)

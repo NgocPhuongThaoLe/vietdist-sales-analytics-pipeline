@@ -3,7 +3,7 @@
 -- Run:  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/profiling/target_versioning_checks.sql
 --       (needs the dbt staging views: dbt build -s staging)
 -- Pass: every row has pass = true.
--- Expected values come from target_overlap.sql (DQ18) and docs/assumptions_log.md (A-DQ18):
+-- Expected values come from target_overlap.sql (DQ18) and docs/quality/assumptions_log.md (A-DQ18):
 --   v1 1,332 rows (666 in months 1-6, 666 in 7-12), v2 618 rows, latest = 666 + 618 = 1,284,
 --   48 v1 H2 rows of the 8 resigned employees superseded, H2 target v1 139,999,600,000 VND,
 --   v2 139,998,000,000 VND (difference -1,600,000 = -10,743,800,000 removed + 10,742,200,000 added).

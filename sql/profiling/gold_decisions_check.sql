@@ -2,7 +2,7 @@
 -- Question: which numbers back each Gold business rule before any dwh model is written?
 -- Run:  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/profiling/gold_decisions_check.sql
 -- Reads the staging views (run `dbt build -s staging` first).
--- Pass: no fixed pass condition – copy the results into docs/assumptions_log.md as evidence.
+-- Pass: no fixed pass condition – copy the results into docs/quality/assumptions_log.md as evidence.
 
 -- 1. A-DQ20 – distributor lines by delivery_status: quantities, fill rate, on-time (derived vs stored)
 SELECT

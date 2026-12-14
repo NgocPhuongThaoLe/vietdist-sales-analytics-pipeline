@@ -8,7 +8,7 @@
 --   Get-Content target\compiled\vietdist_dbt\analyses\pbi_expected_values.sql |
 --     docker compose -f ..\docker-compose.yml exec -T postgres sh -c 'PGPASSWORD=$POWERBI_PASSWORD psql -X -P pager=off -h 127.0.0.1 -U powerbi_reader -d $POSTGRES_DB'
 --
--- Rules (README section VI.A, docs/assumptions_log.md A-PBI-01 to A-PBI-04):
+-- Rules (README section VI.A, docs/quality/assumptions_log.md A-PBI-01 to A-PBI-04):
 --   - every rate is a ratio of sums, recomputed here from the additive mart columns, never an
 --     average of a row-level *_pct column (the same way the DAX measures compute it);
 --   - BR2 is filtered on ONE plan scenario before summing (actuals are in both scenarios);
