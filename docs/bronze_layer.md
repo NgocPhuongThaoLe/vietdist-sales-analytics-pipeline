@@ -54,7 +54,7 @@ The loader adds these metadata columns to every row:
 | `_file_hash` | TEXT | SHA-256 of the source file |
 | `_loaded_at` | TIMESTAMPTZ | Load timestamp (UTC) |
 
-**Re-runnable by design.** Before loading, the loader computes the file's SHA-256 and checks `raw.ingest_log`. If the same source already loaded successfully with the same hash, the whole file is `skipped`. If the file changed, every table from that file is reloaded. Running the loader twice therefore never creates duplicates.
+**Re-runnable by design.** Before loading, the loader computes the file's SHA-256 and checks `raw.ingest_log`. If the **latest** successful load of the same source has the same hash, raw already holds this file and the whole file is `skipped`. Otherwise every table from that file is reloaded, including when a file is restored to an older version: A → B → A reloads A (tested on SRC06, 2026-12-14). Until v1.0.0 the check matched any past successful load, so a restored file was wrongly skipped and raw kept B. Running the loader twice therefore never creates duplicates.
 
 ```bash
 python loaders/run_all.py                    # load all new/changed sources

@@ -122,13 +122,18 @@ def file_sha256(path: Path) -> str:
 
 
 def already_loaded(engine: Engine, source_id: str, file_hash: str) -> bool:
+    # Skip only if the LATEST successful load of this source has the same hash,
+    # i.e. raw already holds this file. Comparing with any past load would skip
+    # a file reverted to an older version (A -> B -> A) and leave B in raw.
     sql = text(f"""
-        SELECT 1 FROM {RAW_SCHEMA}.ingest_log
-        WHERE source_id = :sid AND file_hash = :h AND status = 'success'
+        SELECT file_hash FROM {RAW_SCHEMA}.ingest_log
+        WHERE source_id = :sid AND status = 'success'
+        ORDER BY finished_at DESC, log_id DESC
         LIMIT 1
     """)
     with engine.connect() as conn:
-        return conn.execute(sql, {"sid": source_id, "h": file_hash}).first() is not None
+        row = conn.execute(sql, {"sid": source_id}).first()
+    return row is not None and row[0] == file_hash
 
 
 def target_table(cfg: dict, sheet: str | None) -> str:
