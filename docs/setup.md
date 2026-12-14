@@ -273,7 +273,7 @@ PostgreSQL runs in Docker, so there is nothing to install on your machine. On fi
 
 Docker Compose fills in `${...}` from the `.env` file in the project root automatically (`5433` if `POSTGRES_PORT` is not set). Inside the container Postgres always listens on `5432`; `POSTGRES_PORT` only changes the port on your machine.
 
-**2. `docker/postgres/init_db.sql`** creates the schemas `raw`, `staging`, `dwh` and `snapshots`, and the table `raw.ingest_log` (columns: see *Ingestion Log* in the [README Bronze section](../README.md#ingestion-log)). It is the only place these are defined. Every statement uses `IF NOT EXISTS`, and the loader runs the same file before each load, so an existing database picks up changes without a reset.
+**2. `docker/postgres/init_db.sql`** creates the schemas `raw`, `staging`, `dwh` and `snapshots`, and the table `raw.ingest_log` (columns: see [Ingestion log](bronze_layer.md#ingestion-log) in `bronze_layer.md`). It is the only place these are defined. Every statement uses `IF NOT EXISTS`, and the loader runs the same file before each load, so an existing database picks up changes without a reset.
 
 The same file creates the read-only role `powerbi_reader` (see step 6). Docker then runs [`init_powerbi_reader.sh`](../docker/postgres/init_powerbi_reader.sh), which sets the role's password from `POWERBI_PASSWORD`, so the password is never in a committed file.
 
@@ -392,7 +392,7 @@ The 10 files, the sheets loaded from each and the raw table each one goes to are
 
 **4. Metadata columns and known issues**
 
-- Metadata columns added to every raw table (`_row_number`, `_batch_id`, `_source_file`, `_sheet_name`, `_file_hash`, `_loaded_at`): see the [README Bronze section](../README.md#raw-data-ingestion-and-metadata).
+- Metadata columns added to every raw table (`_row_number`, `_batch_id`, `_source_file`, `_sheet_name`, `_file_hash`, `_loaded_at`): see [Raw data ingestion and metadata](bronze_layer.md#raw-data-ingestion-and-metadata) in `bronze_layer.md`.
 - Deliberate quality issues in the files (lost leading zeros, unmapped customers, pipe-delimited lists, derived columns): see [`data_issues.md`](data_issues.md).
 
 ## 6. Troubleshooting

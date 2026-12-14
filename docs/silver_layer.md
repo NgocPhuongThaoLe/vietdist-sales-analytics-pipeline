@@ -21,7 +21,7 @@ The Silver layer turns the raw tables into clean, typed and tested **dbt staging
 
 ## Build and test
 
-After the [Quick start](../README.md#quick-start), run from `vietdist_dbt/`:
+After the [Setup](../README.md#ii-setup), run from `vietdist_dbt/`:
 
 ```powershell
 . ..\scripts\load_env.ps1
