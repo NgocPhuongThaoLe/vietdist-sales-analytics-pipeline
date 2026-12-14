@@ -12,12 +12,13 @@ Business rules chosen where the source data allows more than one reading. Each e
 | A-G01 | `dim_employees` SCD2 is built in a model from SRC07 + Change_Log, not with a dbt snapshot | Decided | 2026-12-05 |
 | A-G02 | `dim_distributors` is Type 1 (no history in the source) | Decided | 2026-12-05 |
 | A-G03 | Surrogate keys and unknown members | Decided | 2026-12-05 |
-| A-G04 | Vietnamese values kept; English labels in `*_en` columns | Decided | 2026-12-05 |
+| A-G04 | Vietnamese values kept; English labels in `*_en` columns | Partly done | 2026-12-05 |
 | A-G05 | Resigned employees get a closing `Resigned` SCD2 row | Decided | 2026-12-05 |
 | A-BR1-01 | Sales mart: region = the selling rep's SCD2 region; dense month grid for MoM % | Decided | 2026-12-09 |
 | A-BR2-01 | New customers: actual by `join_date`; no achievement % (target not plausible, DQ21) | Decided | 2026-12-05 |
 | A-BR2-02 | Post-resign sales are not credited to the resigned rep's target | Decided | 2026-12-05 |
 | A-BR2-03 | Employees with no target (3 Area Managers): no rows in the target mart | Decided | 2026-12-05 |
+| A-BR2-04 | Targets of reps who resigned during the year are kept as issued | Decided | 2026-12-14 |
 | A-BR3-01 | Inactive distributor = SRC06 `status = 'Inactive'` | Decided | 2026-12-05 |
 | A-PBI-01 | Power BI: default plan scenario `latest`, one scenario at a time; v1 achievement from the v1 scenario | Decided | 2026-12-10 |
 | A-PBI-02 | Power BI: achievement colour bands are fixed (≥ 100 % / 70–< 100 % / < 70 %), not relative | Decided | 2026-12-10 |
@@ -248,7 +249,7 @@ Option (b) was chosen, with the separate flag named `is_unassigned_customer`.
 
 ## A-G04 – Vietnamese values, English labels
 
-**Status:** Decided 2026-12-05.
+**Status:** Partly done (decided 2026-12-05; checked against Gold 2026-12-14, see *What is built* below).
 
 **Decision:** Gold keeps every Vietnamese source value unchanged (the value as delivered is the audit trail). Categorical columns get an English twin `*_en`, used by Power BI:
 
@@ -263,6 +264,11 @@ Option (b) was chosen, with the separate flag named `is_unassigned_customer`.
 | gender | Nam → Male, Nữ → Female |
 
 An `accepted_values` test on every `*_en` column fails if a new source value has no label.
+
+**What is built (checked 2026-12-14):**
+- In Gold: `region_en` (`dim_customers`, `dim_distributors`, `dim_employees` and the three marts), `customer_type_en` (`dim_customers`), `tier_en` (`dim_distributors`, `mart_distributor_performance`), `change_type_en` (`dim_employees`), all from the seed `label_translations`; `category_en` (`dim_products`, `mart_sales_monthly`).
+- `category_en` is set in the model (a `CASE` in `dim_products.sql`), not from the seed; the seed's `product_category` rows are not read by any model.
+- Not in Gold: no `payment_method_en` (`fact_sales` keeps only `payment_method`) and no `gender_en` (`dim_employees` has no `gender` column). Neither is used by the report.
 
 ---
 
@@ -327,6 +333,8 @@ An `accepted_values` test on every `*_en` column fails if a new source value has
 
 **Option rejected:** (a) first order in the data, because it measures the start of the data window, not customer acquisition.
 
+**Note (2026-12-14, [DQ24](data_issues.md)):** `join_date` is not fully reliable. 42 of the 82 customers who joined in 2024 placed their first order before their `join_date` (638 lines, 863,196,900 VND, up to 85 days early; `dq24_sales_before_join_date.sql`). The rule is unchanged: they still count in their `join_date` month. So `actual_new_customers` counts registrations in SRC03, not first purchases; for these 42 customers the registration came after they started buying.
+
 ---
 
 ## A-BR2-02 – Post-resign sales and targets
@@ -363,6 +371,30 @@ An `accepted_values` test on every `*_en` column fails if a new source value has
 
 ---
 
+## A-BR2-04 – Targets of reps who resigned during the year
+
+**Issue:** the latest plan supersedes v1 only from July (A-DQ18), so reps who resigned before July keep their v1 targets up to June, including months after their resign date. A-BR2-02 decides about post-resign sales, not post-resign targets.
+
+**Status:** Decided 2026-12-14.
+
+**Evidence** (`dwh.mart_sales_vs_target`, `plan_scenario = 'latest'` and `is_after_resign_month`, logic review 2026-12-14)
+
+| Employee | Resign date | Month | Target (latest, VND) | Credited actual | Post-resign revenue (VND) |
+|---|---|---|---|---|---|
+| EMP1054 | 2024-05-24 | Jun 2024 | 177,200,000 | 0 | 39,378,200 |
+| EMP1100 | 2024-05-29 | Jun 2024 | 204,100,000 | 0 | 24,618,000 |
+| **Total** | | | **381,300,000** | **0** | **63,996,200** |
+
+The 6 reps who resigned in June also keep their full June target.
+
+**Decision:** keep the targets as issued by management. Achievement is measured against the plan as issued; the mart does not remove or pro-rate a target after the resign date. `is_after_resign_month` marks the affected rows.
+
+**Why:** the plan of record is what management issued; the H2 re-plan (v2) is where management reassigned the resigned reps' targets. Removing the two whole-month targets would move company achievement (`latest`, full year) from 56.51 % to 56.59 %.
+
+**Option rejected:** drop or pro-rate targets after the resign date (it changes the plan as issued and makes the target total differ from SRC02).
+
+---
+
 ## A-BR3-01 – Inactive distributors
 
 **Issue:** BR3 asks which distributors are inactive. Two possible rules: SRC06 `status`, or no orders in the last N months.
@@ -393,7 +425,7 @@ An `accepted_values` test on every `*_en` column fails if a new source value has
 
 **Decision**
 - Page 2 has a **single-select** plan scenario slicer, default **`latest`** (the plan of record: v1 for January–June, v2 for July–December, [A-DQ18](#a-dq18--sales-target-v1-h2-rows-of-resigned-employees)).
-- The `Achievement %` measure returns blank when more than one scenario is in the filter context, so a missing slicer shows an empty card instead of a wrong number.
+- Target, Actual and Post-resign Revenue (and the new-customer measures) use `SELECTEDVALUE(plan_scenario, "latest")` and then filter to that one scenario. With no or several scenarios selected, the page falls back to `latest`, so `Achievement %` is never blank because of the scenario and the actuals are never doubled. The scenario slicer is single-select, so both scenarios are never summed.
 - **v1 achievement and the delta in points** are computed on the `v1` scenario rows (Σ `actual_revenue` / Σ `target_revenue` where `plan_scenario = 'v1'`), not from the `target_revenue_v1` column on the `latest` rows. On `latest` rows that column misses the v1 H2 targets of the 8 resigned reps, who have no `latest` row in July–December: 48 rows, 10,743,800,000 VND (A-DQ18). Summed over the year it gives 269,254,600,000 VND instead of the v1 total 279,998,400,000 VND. Check `P2-09` in `pbi_expected_values.sql` shows both values.
 
 **Expected (full year, from the reconciled mart totals in [`gold_layer.md`](gold_layer.md#marts-vs-facts)):** actual credited revenue 158,221,126,900 VND (158,957,563,200 − 736,436,300 post-resign); achievement **56.51 %** against `latest` (279,996,800,000) and **56.51 %** against `v1` (279,998,400,000). The H2 re-plan moved target between reps but left the company total almost unchanged, so the full-year delta is about 0.00 points; the delta shows up per rep and per H2 month. Confirmed on the full data (2026-12-10): `P2-06` = 0.00 points for the full year and for July 2024; `P2-09` on `latest` = 269,254,600,000 VND.
