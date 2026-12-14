@@ -50,7 +50,12 @@
               {
                 "textRuns": [
                   {
-                    "value": "Each South rep carries 77 % of a Central rep's target with a third of the customers (current region): South reaches 40.6 %, Central 125.2 % (supervisors excluded)"
+                    "value": "Each South rep carries 77 % of a Central rep's target with a third of the customers (current region): South reaches 40.6 %, Central 125.2 % (supervisors excluded)",
+                    "textStyle": {
+                      "fontFamily": "Inter, Segoe UI, wf_segoe-ui_normal, helvetica, arial, sans-serif",
+                      "fontSize": "9.5pt",
+                      "color": "#8a7564"
+                    }
                   }
                 ]
               },

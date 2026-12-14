@@ -67,7 +67,7 @@ Pages were scaffolded by `scripts/build_pbi_pages.py` and then refined in Power 
 | Visual titles | Written as the question the visual answers (e.g. "Where do we sell? Net revenue by region") |
 | Period | Month slicer from `dim_date[month_name]`, **synced across the 3 pages**; default = full year (A-PBI-04) |
 | Numbers | Cards in bn VND with 2 decimals; tables in full VND with thousands separators; rates as % with 2 decimals |
-| Colour | Neutral by default. Colour carries meaning only: achievement bands green ≥ 100 %, amber 70 to < 100 %, red < 70 % (A-PBI-02) |
+| Colour | Neutral by default. Colour carries meaning only: achievement bands green ≥ 100 %, gold 70 to < 100 %, red < 70 % (A-PBI-02) |
 | Labels | English (`*_en` columns) |
 | Filters | Visual-level filters where a page shows two populations (Pages 2 and 3), so one population does not hide the other |
 
