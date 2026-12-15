@@ -4,13 +4,13 @@
 ## Summary
 VietDist is a data pipeline and Power BI dashboard for a sales and distribution company. It turns 10 sources into one trusted place where management can see how much they sell and where, whether each rep hits the target, and which distributors deliver in full and on time.
 
-This project builds a local, end-to-end pipeline that fixes that:
+This project builds a local, end-to-end pipeline for it:
 - **Load:** Python loads the 10 Excel and CSV files (~165k rows) into PostgreSQL (Docker), with hash checks and an ingest log.
 - **Transform:** dbt cleans and models the data in three layers: Bronze (raw), Silver (cleaned, 24 documented data issues) and Gold (star schema with an SCD2 employee dimension, plus 3 reporting marts).
 - **Test:** 382 dbt tests run on every rebuild, and net revenue reconciles to the raw files to the VND. A full rebuild takes one command.
 - **Report:** a Power BI dashboard (4 pages, 43 DAX measures) answers three business questions: sales performance, sales vs target, and distributor service.
 
-**Key finding:** the company reached only 56.5 % of its revenue target, mainly because targets were split evenly across reps instead of following each rep's customer base (see [Key Findings](#a-key-findings)).
+**Key finding:** the company reached 56.5 % of its revenue target. The gap sits mainly in the South (40.6 %), where each rep carries 77 % of a Central rep's target with a third of the customers (see [Key Findings](#a-key-findings)).
 
 <table>
   <tr>
@@ -279,7 +279,7 @@ Every check with expected vs actual: [`docs/quality/testing_validation.md`](docs
 
 ## V. How to Run Locally
 
-After the Quick start (section II), build and test Silver and Gold from `vietdist_dbt/`:
+After the setup (section II), build and test Silver and Gold from `vietdist_dbt/`:
 
 ```powershell
 . ..\scripts\load_env.ps1          # macOS/Linux: source ../scripts/load_env.sh
@@ -357,7 +357,7 @@ Full year 2024, from Page 4 of the report.
 | [`docs/layers/bronze_layer.md`](docs/layers/bronze_layer.md) | Bronze load: parsing rules, metadata columns, hash skip, reruns, ingestion log |
 | [`docs/layers/silver_layer.md`](docs/layers/silver_layer.md) | Silver staging models: cleaning, target versioning, tests, validation |
 | [`docs/layers/gold_layer.md`](docs/layers/gold_layer.md) | Gold star schema and marts: grain, row counts, decisions, reconciliation |
-| [`docs/layers/power_bi_layer.md`](docs/layers/power_bi_layer.md) | Page plan, question → visual → check map, what is not covered |
+| [`docs/layers/power_bi_layer.md`](docs/layers/power_bi_layer.md) | KPI definitions, data model, page guide with screenshots, question → visual → check map |
 | [`docs/quality/data_issues.md`](docs/quality/data_issues.md) | The 24 data quality issues (DQ01–DQ24): count, evidence, handling, dbt tests |
 | [`docs/quality/assumptions_log.md`](docs/quality/assumptions_log.md) | Business rules chosen where the data allows more than one reading |
 | [`docs/quality/testing_validation.md`](docs/quality/testing_validation.md) | Every test and reconciliation check with expected vs actual (moved from README §IV) |

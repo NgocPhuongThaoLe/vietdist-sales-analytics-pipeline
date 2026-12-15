@@ -265,7 +265,7 @@ KEEP_TAGS = {  # lineage tags of the measures that already exist (keeps report b
 
 
 def measure_tmdl():
-    out = ["table _Measure", "\tlineageTag: 6d8aaff6-4f48-43c2-9907-9f0741a1b64c", ""]
+    out = [f"table {M}", "\tlineageTag: 6d8aaff6-4f48-43c2-9907-9f0741a1b64c", ""]
     for name, folder, fmt, desc, expr in MEASURES:
         out.append(f"\t/// {desc}")
         if len(expr) == 1:
@@ -283,7 +283,7 @@ def measure_tmdl():
             "\t\tlineageTag: ea265cce-bfd9-4abc-8a88-973f667317e6", "\t\tsummarizeBy: sum",
             "\t\tisNameInferred", "\t\tsourceColumn: [Column]", "",
             "\t\tannotation SummarizationSetBy = Automatic", "",
-            "\tpartition _Measure = calculated", "\t\tmode: import", '\t\tsource = ROW("Column", BLANK())', "",
+            f"\tpartition {M} = calculated", "\t\tmode: import", '\t\tsource = ROW("Column", BLANK())', "",
             "\tannotation PBI_Id = e3cec88dfcbe4fcd8236e8eb71d33f29", ""]
     return "\n".join(out)
 
